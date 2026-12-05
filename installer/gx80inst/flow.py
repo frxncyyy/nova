@@ -699,7 +699,7 @@ class Flow:
         if card is None:
             writes, _ = cardmod.plan_files(self.t, prof, purpose)
             if purpose == "final":
-                self.ui.say("  [dry-run] final card: GX80_V12.bin and the test GX80LDR.BIN moved to GX80HOLD/"
+                self.ui.say(f"  [dry-run] final card: {prof['card_name']} and the test GX80LDR.BIN moved to GX80HOLD/"
                             + (f", then NOVA release {self.nova_zip.name} installed" if self.nova_zip else ""))
             else:
                 self.ui.say(f"  [dry-run] card layout for {purpose}: " + ", ".join(w[0] for w in writes)
