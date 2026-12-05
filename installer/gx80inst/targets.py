@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
@@ -11,6 +12,13 @@ from typing import Optional
 from . import EXIT_OK, EXIT_REFUSED, EXIT_VERIFY, InstallerError
 
 HEX64 = set("0123456789abcdef")
+# The body's platform code, as stored at settings-area offset 0x9F30: "GX80_" (international) or "GX7M2"
+# (Japanese GX7 Mark II). Panasonic names the update file <code>V<version>.bin: GX80_V13.bin, GX7M2V13.bin.
+PLATFORM_CODE_RE = re.compile(r"^[A-Z0-9]{3,6}_?$")
+
+
+def is_platform_code(code) -> bool:
+    return isinstance(code, str) and bool(PLATFORM_CODE_RE.match(code))
 
 
 def h(v) -> int:
@@ -44,6 +52,15 @@ class Targets:
         err = []
         if d.get("format") != 1:
             err.append("format must be 1")
+        prefixes = d.get("card_prefix_by_model", {})
+        if not isinstance(prefixes, dict):
+            err.append("card_prefix_by_model must be an object")
+        else:
+            for model, code in prefixes.items():
+                if model.startswith("_"):
+                    continue
+                if not isinstance(model, str) or not is_platform_code(code):
+                    err.append(f"card_prefix_by_model[{model!r}] is not a platform code like GX80_ or GX7M2")
         if not _is_sha(d.get("project_key", {}).get("public_key_le", "")[:64]) or \
                 len(d.get("project_key", {}).get("public_key_le", "")) != 128:
             err.append("project_key.public_key_le must be 128 hex chars")
@@ -59,6 +76,14 @@ class Targets:
                     err.append(f"{vid}/{name}: bad sha256")
                 if p.get("result_state") not in ("stock", "keyed", "installed"):
                     err.append(f"{vid}/{name}: bad result_state")
+            op = fw.get("official_package", {})
+            onames = op.get("names")
+            if onames is not None:
+                if (not isinstance(onames, list) or not onames
+                        or not all(isinstance(n, str) and n.upper().endswith(".BIN") for n in onames)):
+                    err.append(f"{vid}: official_package.names must be a non-empty list of .bin names")
+                elif op.get("name") not in onames:
+                    err.append(f"{vid}: official_package.name must be one of official_package.names")
             for rname, r in fw.get("routes", {}).items():
                 for p in r["packages"]:
                     if p not in fw.get("packages", {}):
@@ -109,6 +134,13 @@ class Targets:
                 return fw
         raise InstallerError(f"no firmware profile {fid!r} in {self.source}")
 
+    def card_prefix(self, model: str) -> Optional[str]:
+        """The platform code to expect for a model, when the camera's own EEPROM could not be read:
+        DMC-GX80 -> GX80_, DMC-GX7MK2 -> GX7M2. None for a model whose code has never been observed (the
+        GX85 keeps the tested GX80 name in that case)."""
+        code = self.data.get("card_prefix_by_model", {}).get(model)
+        return code if is_platform_code(code) else None
+
     def unsupported(self, version_word: int) -> Optional[dict]:
         for u in self.data.get("known_unsupported", []):
             if h(u["version_word"]) == version_word:
@@ -124,6 +156,7 @@ class CameraFacts:
     usb_strings: dict = field(default_factory=dict)
     version_word: Optional[int] = None
     identity: Optional[bytes] = None              # words read from the settings area, little-endian bytes
+    platform_code: Optional[str] = None           # "GX80_" / "GX7M2", from settings-area offset 0x9F30
     init_state: Optional[int] = None
     area_code: Optional[int] = None
     region_gate: Optional[int] = None
@@ -151,6 +184,7 @@ class Decision:
     area_tested: Optional[bool] = None
     area_name: str = "?"
     model: str = "?"
+    platform_code: str = ""                        # SD update file prefix this body expects ("GX7M2")
 
     def summary(self) -> str:
         return ("SUPPORTED" if self.supported else "NOT SUPPORTED") + f", state: {self.state}"
@@ -161,6 +195,15 @@ def parse_identity(raw: bytes) -> tuple[str, str]:
     man = raw[:32].split(b"\0")[0].decode("ascii", "replace")
     model = raw[32:].split(b"\0")[0].decode("ascii", "replace")
     return man, model
+
+
+def parse_platform_code(raw: bytes) -> Optional[str]:
+    """The body's platform code from settings-area offset 0x9F30, NUL padded: the bytes are 'GX80_' on an
+    international body and 'GX7M2' on a Japanese GX7 Mark II. None when they are not a plausible code."""
+    if not raw:
+        return None
+    code = raw.split(b"\0")[0].decode("ascii", "replace").strip().upper()
+    return code if is_platform_code(code) else None
 
 
 def area_info(profile: dict, code: int) -> Optional[dict]:
@@ -216,6 +259,8 @@ def decide(t: Targets, facts: CameraFacts) -> Decision:
         man, model = parse_identity(facts.identity)
         d.model = model
         d.notes.append(f"model: {man} {model}")
+        # The camera's own EEPROM is authoritative; the model map is only used when it could not be read.
+        d.platform_code = facts.platform_code or t.card_prefix(model) or ""
         if man != ident["manufacturer"] or model not in ident["models"]:
             d.reasons.append(f"This camera reports itself as '{man} {model}'. Only the Panasonic DMC-GX80 / "
                              "DMC-GX85 / DMC-GX7MK2 is supported.")

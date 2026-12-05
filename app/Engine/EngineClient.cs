@@ -127,6 +127,8 @@ public sealed class EngineClient : IDisposable
         psi.Environment["PYTHONUTF8"] = "1";
         psi.Environment["PYTHONDONTWRITEBYTECODE"] = "1";
         psi.Environment["PYTHONNOUSERSITE"] = "1";
+        // The engine's own text must be in the same language as this window's, whatever the child's locale is.
+        psi.Environment["NOVA_LANG"] = Strings.Language;
         if (Environment.GetEnvironmentVariable("GX80_DATADIR") == null)
         {
             // an installed app writes only to the user's own folder (logs, calibration copy, built packages)

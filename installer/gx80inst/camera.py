@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Optional
 
 from . import EXIT_START, InstallerError, paths, usbshim
-from .targets import CameraFacts, Targets, h, sha
+from .targets import CameraFacts, Targets, h, parse_platform_code, sha
 
 
 def usb_hint(msg: str) -> str:
@@ -126,6 +126,12 @@ def collect_facts(cam, t: Targets) -> CameraFacts:
         return f
     ident = prof["identity"]
     f.identity = cam.words(h(ident["area"]), h(ident["word_index"]), ident["words"])
+    # Platform code at settings-area offset 0x9F30 (word index 0x4F98, 6 bytes): "GX80_" or "GX7M2".
+    # Informational for the card name: if the camera does not answer here, the model mapping is used instead.
+    try:
+        f.platform_code = parse_platform_code(cam.words(h(ident["area"]), 0x4F98, 3))
+    except InstallerError:
+        f.platform_code = None
     st = prof["settings"]
     f.init_state = struct.unpack("<H", cam.read(h(st["init_state_addr"]), 2))[0]
     f.area_code = struct.unpack("<H", cam.read(h(st["area_code_addr"]), 2))[0]

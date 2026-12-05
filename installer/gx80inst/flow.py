@@ -9,7 +9,8 @@ import time
 from pathlib import Path
 from typing import Callable, Optional
 
-from . import (EXIT_ABORTED, EXIT_OK, EXIT_REFUSED, EXIT_START, EXIT_VERIFY, EXIT_WRITE, InstallerError, paths)
+from . import (EXIT_ABORTED, EXIT_OK, EXIT_REFUSED, EXIT_START, EXIT_VERIFY, EXIT_WRITE, InstallerError, i18n,
+               paths)
 from . import card as cardmod
 from .package import check_project_key, package_path, verify_package
 from .state import Progress
@@ -17,8 +18,8 @@ from .targets import CameraFacts, Decision, Targets, decide, h, parse_identity
 
 DISCLAIMER = [
     "Unofficial community project. No warranty. Not made or supported by Panasonic.",
-    "The camera's firmware will be replaced. If the camera loses power while it writes",
-    "its firmware, it may never start again, and no repair method is known.",
+    "The camera's firmware will be replaced. If the camera loses power while it writes its firmware, it may never "
+    "start again, and no repair method is known.",
 ]
 
 CONNECT = ("Connect the camera to this computer with its USB cable (straight into the computer, not a hub). "
@@ -76,6 +77,7 @@ class Flow:
         self.phase_names = ["Connect", "Back up", "Update 1", "Update 2", "Finish"]   # shown by the native app
         self.next_steps: list = []
         self.card_ejected = False          # the last card step flushed, re-checked and ejected the card
+        self.card_prof: Optional[dict] = None  # profile with this body's card name/layout (set after connect)
         self.loader_repair = False         # the camera's SD loader test has not passed yet: repair the card, test again
         self.result_line = ""
         self.pending_key_problem = None
@@ -291,16 +293,17 @@ class Flow:
     # --------------------------------------------------------------- remove NOVA / back to stock
     UNINSTALL_DISCLAIMER = [
         "This removes NOVA and puts Panasonic's own firmware back. Unofficial community project, no warranty.",
-        "The camera rewrites its firmware once. If it loses power while it writes, it may never start again,",
-        "and no repair method is known. Keep a fully charged battery in and do not touch anything until it",
-        "has restarted by itself.",
+        "The camera rewrites its firmware once. If it loses power while it writes, it may never start again, and no "
+        "repair method is known. Keep a fully charged battery in and do not touch anything until it has restarted "
+        "by itself.",
     ]
 
     def uninstall(self) -> int:
         if self._modern():
             r = self.ui.screen(
                 key="uninstall-risk", icon="alert", style="warn", headline="Remove NOVA",
-                text=" ".join(self.UNINSTALL_DISCLAIMER), button="I understand, continue", secondary="Cancel",
+                text=i18n.tjoin(" ", self.UNINSTALL_DISCLAIMER), button="I understand, continue",
+                secondary="Cancel",
                 checkbox="My camera battery is fully charged, and I accept the risk.")
             if r != "primary":
                 raise InstallerError("Stopped at your request. Nothing more was done.", EXIT_ABORTED)
@@ -329,6 +332,8 @@ class Flow:
                         "Nothing was changed.")
             return self._stop(EXIT_VERIFY, "the camera is in an unknown state")
         # the restore package (official content, project-signed) is accepted because the project key is in flash
+        prof = cardmod.for_model(prof, d.platform_code)
+        self.card_prof = prof
         name = prof["restore_package"]
         if not self.demo:
             if not package_path(prof, name).is_file():
@@ -403,14 +408,15 @@ class Flow:
         self._save("nova removed", done=True)
         self.next_steps = ["NOVA is gone. To use NOVA again, run this installer and choose Install.",
                            "You can take the card out; the camera now starts with Panasonic's firmware."]
-        self.result_line = "DONE: NOVA was removed; the camera is back to Panasonic firmware " + prof["label"] + "."
+        self.result_line = (i18n.t("DONE: NOVA was removed; the camera is back to Panasonic firmware %s.")
+                            % prof["label"])
         return EXIT_OK
 
     def install(self) -> int:
         if self._modern():
             r = self.ui.screen(
                 key="risk", icon="alert", style="warn", headline="Before we start",
-                text=" ".join(DISCLAIMER), button="I understand, continue", secondary="Cancel",
+                text=i18n.tjoin(" ", DISCLAIMER), button="I understand, continue", secondary="Cancel",
                 checkbox="My camera battery is fully charged, and I accept the risk.")
             if r != "primary":
                 raise InstallerError("Stopped at your request. Nothing more was done.", EXIT_ABORTED)
@@ -434,6 +440,9 @@ class Flow:
             self.result_line = "NOT DONE: this camera cannot be used (see PROBLEM above). Nothing was changed."
             return d.exit_code
         prof = d.profile
+        # The card name is the body's own platform code (GX80_ international, GX7M2 Japanese), not the profile's.
+        prof = cardmod.for_model(prof, d.platform_code)
+        self.card_prof = prof
         installed_start = d.state == "installed"
         if installed_start:
             self.ui.say("The project firmware is already installed on this camera. Nothing will be written to its "
@@ -448,7 +457,7 @@ class Flow:
         # steps: check, backup, 2 per flash (card + update), final check, card clean-up, region note
         self.steps_total = 1 + 1 + 2 * len(todo) + 3
         self.phase_names = (["Connect", "Back up"] + (["Update"] if len(todo) == 1 else
-                            [f"Update {k}" for k in range(1, len(todo) + 1)]) + ["Finish"])
+                            [i18n.t("Update %d") % k for k in range(1, len(todo) + 1)]) + ["Finish"])
         self._phase(0)
         if not installed_start:
             self.ui.say(f"Firmware {prof['label']} detected: the installer uses the project firmware for "
@@ -494,18 +503,19 @@ class Flow:
         restricted = d.unrestricted is False
         self.region_step(restricted)
         self._save("installation complete", done=True)
-        self.next_steps = ([("Put the SD card back in the camera" if self.card_ejected else
-                             "Eject the SD card safely, put it back in the camera")
-                            + " and switch it on. NOVA starts by itself from the card."]
+        self.next_steps = ([i18n.t("Put the SD card back in the camera" if self.card_ejected else
+                                   "Eject the SD card safely, put it back in the camera")
+                            + i18n.t(" and switch it on. NOVA starts by itself from the card.")]
                            if self.nova_zip else
                            ["Put the NOVA files on the SD card (see the guide), then put it in the camera and switch on."])
         if restricted:
             self.next_steps.append("Optional: your camera still has its regional video restrictions. REGION-UNLOCK.md "
                                    "explains how to remove them.")
-        self.result_line = (f"DONE: the project firmware for {prof['label']} is installed. Next: "
-                            + ("remove the region/video restrictions (REGION-UNLOCK.md), then " if restricted else "")
-                            + ("NOVA " + self.nova_zip.name + " is on the card. " if self.nova_zip else
-                               "put the NOVA files on the card (guide, 'After installing'). "))
+        self.result_line = (i18n.t("DONE: the project firmware for %s is installed. Next: ") % prof["label"]
+                            + (i18n.t("remove the region/video restrictions (REGION-UNLOCK.md), then ")
+                               if restricted else "")
+                            + ((i18n.t("NOVA %s is on the card. ") % self.nova_zip.name) if self.nova_zip else
+                               i18n.t("put the NOVA files on the card (guide, 'After installing'). ")))
         return EXIT_OK
 
     def _repair_loader_card(self, prof: dict) -> None:
@@ -687,6 +697,7 @@ class Flow:
             cards = self.card_finder()                      # "Refresh the list"
 
     def prepare_card(self, prof: dict, purpose: str) -> None:
+        prof = getattr(self, "card_prof", None) or prof
         card = self._find_card()
         if self.demo:
             self.ui.say(f"(demo) The card would be prepared now ({purpose}); nothing is written.")
@@ -698,12 +709,16 @@ class Flow:
             return
         if card is None:
             writes, _ = cardmod.plan_files(self.t, prof, purpose)
+            single_hold = (prof.get("card_layout") == "single"
+                           and (purpose.startswith("flash:") or purpose in ("restore", "loader-test")))
+            hold = "DCIM/NOVAHOLD/" if single_hold else "GX80HOLD/"
             if purpose == "final":
-                self.ui.say("  [dry-run] final card: GX80_V12.bin and the test GX80LDR.BIN moved to GX80HOLD/"
-                            + (f", then NOVA release {self.nova_zip.name} installed" if self.nova_zip else ""))
+                self.ui.say(f"  [dry-run] final card: {prof['card_name']} and the test {cardmod.LOADER_FILE} moved "
+                            f"to {hold}" + (f", then NOVA release {self.nova_zip.name} installed"
+                                            if self.nova_zip else ""))
             else:
                 self.ui.say(f"  [dry-run] card layout for {purpose}: " + ", ".join(w[0] for w in writes)
-                            + " in the card root; every other file in the card root moved to GX80HOLD/")
+                            + f" in the card root; every other entry moved to {hold}")
             return
         self._working("Putting NOVA on the card…" if purpose == "final" else "Preparing the SD card…",
                       "Copying and checking the files. Do not remove the card.")
@@ -788,11 +803,11 @@ class Flow:
         if self._modern():
             r = self.ui.screen(
                 key=f"confirm-{i}", icon="chip", style="danger",
-                headline=("Ready for update %d of %d" % (i, n)) if n > 1 else "Ready to update",
-                text=("The camera will now rewrite its firmware. This takes a few minutes. "
-                      + ("First the installer unlocks the camera over USB (temporary: taking the battery out undoes "
-                         "it). " if need_key else "")
-                      + "If an error appears or the bar stops early, the camera keeps its old firmware."),
+                headline=(i18n.t("Ready for update %d of %d") % (i, n)) if n > 1 else "Ready to update",
+                text=i18n.tjoin(" ", ["The camera will now rewrite its firmware. This takes a few minutes."]
+                                + (["First the installer unlocks the camera over USB (temporary: taking the battery "
+                                    "out undoes it)."] if need_key else [])
+                                + ["If an error appears or the bar stops early, the camera keeps its old firmware."]),
                 button="Start the update", secondary="Cancel",
                 checkbox="I understand: until the camera has restarted by itself I will not switch it off, open the "
                          "battery or card door, or touch the cable.")
@@ -880,12 +895,13 @@ class Flow:
             self.result_line = "NOT DONE: the camera could not be checked (see PROBLEM above)."
             return d.exit_code
         if d.state != "installed":
-            self.result_line = f"NOT INSTALLED: the camera has {STATE_TEXT.get(d.state, d.state)}."
+            self.result_line = i18n.t("NOT INSTALLED: the camera has %s.") % i18n.t(
+                STATE_TEXT.get(d.state, d.state))
             return EXIT_VERIFY
         st = self.last_facts.loader_status if self.last_facts else None
         extra = "" if d.loader_ok else (f" (loader: opened={st[0] == 0}, tries={st[3]})" if st else "")
         region = {True: " The camera has no regional video restrictions.",
                   False: " The camera still has its regional video restrictions (see REGION-UNLOCK.md).",
                   None: ""}[d.unrestricted]
-        self.result_line = "DONE: the project firmware is installed" + extra + "." + region
+        self.result_line = i18n.t("DONE: the project firmware is installed") + extra + "." + i18n.t(region)
         return EXIT_OK

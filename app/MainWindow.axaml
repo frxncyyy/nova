@@ -3,7 +3,7 @@
         xmlns:vm="using:Gx80Installer.ViewModels"
         x:Class="Gx80Installer.MainWindow"
         x:DataType="vm:MainViewModel"
-        Title="NOVA Installer"
+        Title="{DynamicResource S.WindowTitle}"
         Width="1020" Height="760" MinWidth="680" MinHeight="560"
         WindowStartupLocation="CenterScreen"
         Icon="/assets/icon.png"
@@ -17,9 +17,9 @@
           <Path Fill="{StaticResource StarBrush}" Width="26" Height="26" Stretch="Uniform"
                 Data="M 0,-12 C 1.2,-4 4,-1.2 12,0 C 4,1.2 1.2,4 0,12 C -1.2,4 -4,1.2 -12,0 C -4,-1.2 -1.2,-4 0,-12 Z" />
           <TextBlock Text="NOVA" FontSize="20" FontWeight="Bold" LetterSpacing="1.5" VerticalAlignment="Center" />
-          <TextBlock Text="Installer" Classes="muted" FontSize="15" VerticalAlignment="Center" />
+          <TextBlock Text="{DynamicResource S.Installer}" Classes="muted" FontSize="15" VerticalAlignment="Center" />
         </StackPanel>
-        <Button Grid.Column="1" Classes="link" Content="Details" Command="{Binding ToggleDetailsCommand}" />
+        <Button Grid.Column="1" Classes="link" Content="{DynamicResource S.Details}" Command="{Binding ToggleDetailsCommand}" />
       </Grid>
 
       <!-- the big stages -->
@@ -54,30 +54,30 @@
         <!-- welcome -->
         <ScrollViewer IsVisible="{Binding IsWelcome}" HorizontalScrollBarVisibility="Disabled" VerticalAlignment="Center" MaxWidth="720">
           <StackPanel Spacing="22" Margin="0,6">
-            <TextBlock Text="Get your Lumix ready for NOVA" FontSize="34" FontWeight="Bold" TextWrapping="Wrap" />
+            <TextBlock Text="{DynamicResource S.WelcomeTitle}" FontSize="34" FontWeight="Bold" TextWrapping="Wrap" />
             <TextBlock Classes="muted" FontSize="16.5" TextWrapping="Wrap"
-                       Text="The installer puts NOVA's firmware on your camera, once. It takes about half an hour and tells you exactly what to do at every step." />
+                       Text="{DynamicResource S.WelcomeBody}" />
             <TextBlock Classes="muted" FontSize="14" TextWrapping="Wrap"
-                       Text="Already have NOVA and want Panasonic's firmware back? Choose Remove NOVA." />
+                       Text="{DynamicResource S.WelcomeRemove}" />
             <Border Background="{DynamicResource CardBackground}" BorderBrush="{DynamicResource CardBorder}" BorderThickness="1" CornerRadius="20" Padding="28,24">
               <StackPanel Spacing="16">
-                <TextBlock Text="Have these ready" FontSize="17" FontWeight="SemiBold" />
+                <TextBlock Text="{DynamicResource S.HaveReady}" FontSize="17" FontWeight="SemiBold" />
                 <Grid ColumnDefinitions="40,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="14">
                   <TextBlock Grid.Row="0" Text="1" Foreground="{DynamicResource Accent}" FontWeight="Bold" FontSize="17" />
-                  <TextBlock Grid.Row="0" Grid.Column="1" FontSize="15.5" TextWrapping="Wrap" Text="Your camera, with a fully charged battery." />
+                  <TextBlock Grid.Row="0" Grid.Column="1" FontSize="15.5" TextWrapping="Wrap" Text="{DynamicResource S.Ready1}" />
                   <TextBlock Grid.Row="1" Text="2" Foreground="{DynamicResource Accent}" FontWeight="Bold" FontSize="17" />
-                  <TextBlock Grid.Row="1" Grid.Column="1" FontSize="15.5" TextWrapping="Wrap" Text="Its USB cable." />
+                  <TextBlock Grid.Row="1" Grid.Column="1" FontSize="15.5" TextWrapping="Wrap" Text="{DynamicResource S.Ready2}" />
                   <TextBlock Grid.Row="2" Text="3" Foreground="{DynamicResource Accent}" FontWeight="Bold" FontSize="17" />
-                  <TextBlock Grid.Row="2" Grid.Column="1" FontSize="15.5" TextWrapping="Wrap" Text="Its SD card, formatted in the camera (MENU › Setup › Format) with one photo taken, and a card reader for this computer." />
+                  <TextBlock Grid.Row="2" Grid.Column="1" FontSize="15.5" TextWrapping="Wrap" Text="{DynamicResource S.Ready3}" />
                   <TextBlock Grid.Row="3" Text="4" Foreground="{DynamicResource Accent}" FontWeight="Bold" FontSize="17" />
-                  <TextBlock Grid.Row="3" Grid.Column="1" FontSize="15.5" TextWrapping="Wrap" Text="Panasonic's firmware file for your camera (GX80_V12.bin for version 1.2). The installer asks for it." />
+                  <TextBlock Grid.Row="3" Grid.Column="1" FontSize="15.5" TextWrapping="Wrap" Text="{DynamicResource S.Ready4}" />
                 </Grid>
               </StackPanel>
             </Border>
             <StackPanel Orientation="Horizontal" Spacing="14">
-              <Button Classes="primary big" Content="Install NOVA" Command="{Binding StartCommand}" />
-              <Button Classes="secondary" Content="Remove NOVA" Command="{Binding RemoveCommand}" />
-              <Button Classes="secondary" Content="Try it with a simulated camera" Command="{Binding DemoCommand}" IsVisible="{Binding DevMode}" />
+              <Button Classes="primary big" Content="{DynamicResource S.InstallNova}" Command="{Binding StartCommand}" />
+              <Button Classes="secondary" Content="{DynamicResource S.RemoveNova}" Command="{Binding RemoveCommand}" />
+              <Button Classes="secondary" Content="{DynamicResource S.TryDemo}" Command="{Binding DemoCommand}" IsVisible="{Binding DevMode}" />
             </StackPanel>
           </StackPanel>
         </ScrollViewer>
@@ -91,7 +91,7 @@
             <ProgressBar Height="8" CornerRadius="4" Minimum="0" Maximum="100" Margin="0,8,0,0"
                          Value="{Binding Progress}" IsIndeterminate="{Binding Indeterminate}" Foreground="{DynamicResource Accent}" />
             <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Text="Please wait. You don't need to do anything." Classes="muted" FontSize="13.5" />
+              <TextBlock Text="{DynamicResource S.PleaseWait}" Classes="muted" FontSize="13.5" />
               <TextBlock Grid.Column="1" Text="{Binding Percent}" IsVisible="{Binding ShowPercent}" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" />
             </Grid>
           </StackPanel>
@@ -137,7 +137,7 @@
               </ItemsControl>
 
               <ComboBox IsVisible="{Binding IsSelect}" ItemsSource="{Binding Choices}" SelectedIndex="{Binding SelectedChoice}"
-                        PlaceholderText="Choose your SD card…" HorizontalAlignment="Stretch" FontSize="16" MinHeight="54">
+                        PlaceholderText="{DynamicResource S.CardPlaceholder}" HorizontalAlignment="Stretch" FontSize="16" MinHeight="54">
                 <ComboBox.ItemTemplate>
                   <DataTemplate x:DataType="x:String">
                     <TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="15" Margin="0,6" />
@@ -154,11 +154,11 @@
               <Border x:Name="DropZone" IsVisible="{Binding IsFile}" BorderBrush="{DynamicResource Accent}" BorderThickness="2" CornerRadius="16"
                       Background="{DynamicResource HoverFill}" Padding="26,24" DragDrop.AllowDrop="True">
                 <StackPanel Spacing="14">
-                  <TextBlock Text="Drop the file here" FontSize="17" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                  <TextBlock Text="{DynamicResource S.DropFile}" FontSize="17" FontWeight="SemiBold" HorizontalAlignment="Center" />
                   <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center">
-                    <Button Classes="primary big" Content="Choose the file…" Command="{Binding ChooseFileCommand}" />
-                    <Button Classes="secondary" Content="Open Panasonic's page" Command="{Binding OpenUrlCommand}" IsVisible="{Binding HasUrl}" />
-                    <Button Classes="secondary" Content="I don't have it" Command="{Binding NoFileCommand}" />
+                    <Button Classes="primary big" Content="{DynamicResource S.ChooseFile}" Command="{Binding ChooseFileCommand}" />
+                    <Button Classes="secondary" Content="{DynamicResource S.OpenPanasonic}" Command="{Binding OpenUrlCommand}" IsVisible="{Binding HasUrl}" />
+                    <Button Classes="secondary" Content="{DynamicResource S.DontHaveIt}" Command="{Binding NoFileCommand}" />
                   </StackPanel>
                 </StackPanel>
               </Border>
@@ -190,7 +190,7 @@
                       Data="{Binding ResultGeometry}" HorizontalAlignment="Center" VerticalAlignment="Center" />
               </Border>
               <TextBlock Text="{Binding Result}" FontSize="26" FontWeight="Bold" TextWrapping="Wrap" />
-              <TextBlock Text="What to do next" IsVisible="{Binding Success}" FontSize="17" FontWeight="SemiBold" />
+              <TextBlock Text="{DynamicResource S.WhatNext}" IsVisible="{Binding Success}" FontSize="17" FontWeight="SemiBold" />
               <ItemsControl ItemsSource="{Binding NextSteps}" IsVisible="{Binding Success}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:ActionVM">
@@ -210,10 +210,13 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-              <TextBlock Classes="muted" TextWrapping="Wrap" FontSize="12.5" Text="{Binding LogPath, StringFormat='Log file: {0}'}" />
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Classes="muted" Text="{DynamicResource S.LogFile}" FontSize="12.5" />
+                <TextBlock Classes="muted" Text="{Binding LogPath}" FontSize="12.5" TextWrapping="Wrap" />
+              </StackPanel>
               <StackPanel Orientation="Horizontal" Spacing="14">
-                <Button Classes="primary big" Content="Close" Command="{Binding CloseCommand}" />
-                <Button Classes="secondary" Content="Open the log folder" Command="{Binding OpenLogCommand}" />
+                <Button Classes="primary big" Content="{DynamicResource S.Close}" Command="{Binding CloseCommand}" />
+                <Button Classes="secondary" Content="{DynamicResource S.OpenLogFolder}" Command="{Binding OpenLogCommand}" />
               </StackPanel>
             </StackPanel>
           </Border>
@@ -224,7 +227,7 @@
       <Border Grid.Row="3" IsVisible="{Binding HasFacts}" Margin="34,0,34,20" HorizontalAlignment="Center"
               Background="{DynamicResource CardBackground}" BorderBrush="{DynamicResource CardBorder}" BorderThickness="1" CornerRadius="16" Padding="18,10">
         <StackPanel Orientation="Horizontal" Spacing="18">
-          <TextBlock Text="✓ Camera found" Foreground="#2FA36B" FontWeight="SemiBold" FontSize="13.5" VerticalAlignment="Center" />
+          <TextBlock Text="{DynamicResource S.CameraFound}" Foreground="#2FA36B" FontWeight="SemiBold" FontSize="13.5" VerticalAlignment="Center" />
           <ItemsControl ItemsSource="{Binding Facts}">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="18" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
@@ -244,7 +247,7 @@
     <Border IsVisible="{Binding ShowDetails}" VerticalAlignment="Bottom" Height="260" Margin="30,0,30,30"
             Background="{DynamicResource CardBackground}" BorderBrush="{DynamicResource CardBorder}" BorderThickness="1" CornerRadius="14">
       <DockPanel Margin="16,12">
-        <TextBlock DockPanel.Dock="Top" Text="Details (for support)" Classes="muted" FontSize="12.5" Margin="0,0,0,8" />
+        <TextBlock DockPanel.Dock="Top" Text="{DynamicResource S.DetailsSupport}" Classes="muted" FontSize="12.5" Margin="0,0,0,8" />
         <ScrollViewer x:Name="DetailsScroll" HorizontalScrollBarVisibility="Disabled">
           <TextBlock Text="{Binding Details}" FontFamily="Cascadia Mono,Menlo,Consolas,DejaVu Sans Mono,monospace" FontSize="11.5" TextWrapping="Wrap" />
         </ScrollViewer>

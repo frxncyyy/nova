@@ -5,7 +5,8 @@ Protocol: UTF-8, one JSON object per line.
 
 engine -> app (stdout)
   {"t":"hello","version":"..","protocol":1}
-  {"t":"say","text":"..","level":"info|warn"}          a message (may contain newlines)
+  {"t":"say","text":"..","level":"info|warn|problem"}   a message (may contain newlines). "problem" = the reason the
+                          installation cannot go on; the app shows it as a red banner and as the result if it fails
   {"t":"raw","text":".."}                               tool output (details pane only)
   {"t":"title","text":".."}                             a section heading
   {"t":"step","n":3,"total":9,"title":".."}             progress through the installation ("total" may be 0 = unknown)
@@ -50,12 +51,13 @@ import time
 import traceback
 from pathlib import Path
 
-from . import EXIT_ABORTED, EXIT_OK, EXIT_START, InstallerError, __version__
+from . import EXIT_ABORTED, EXIT_OK, EXIT_START, InstallerError, __version__, i18n
 from .ui import UI
 
 PROTOCOL = 1
 _STEP = re.compile(r"^Step (\d+)(?: of (\d+))?: (.*)$")
 _CANCEL = object()
+_PROBLEM_PREFIXES = ("STOP", "ERROR", "PROBLEM", "UNEXPECTED")
 
 
 class EngineUI(UI):
@@ -101,11 +103,17 @@ class EngineUI(UI):
             self._replies.put(_CANCEL)
 
     # ------------------------------------------------------------------ output
+    def _emit(self, text: str, level: str) -> None:
+        self.send({"t": "say", "text": text, "level": level})
+
     def say(self, msg: str = "") -> None:
         self.log(msg)
-        if str(msg).lstrip().startswith(("STOP", "ERROR", "PROBLEM", "UNEXPECTED")):
-            self.last_problem = str(msg).strip()
-        self.send({"t": "say", "text": str(msg), "level": "warn" if str(msg).startswith("WARNING") else "info"})
+        raw = str(msg)
+        if raw.lstrip().startswith(_PROBLEM_PREFIXES):
+            self.last_problem = self._text(raw).strip()
+            self._emit(self._text(raw), "problem")
+        else:
+            self._emit(self._text(raw), "warn" if raw.startswith("WARNING") else "info")
 
     def raw(self, msg: str) -> None:
         self.log(msg)
@@ -114,18 +122,20 @@ class EngineUI(UI):
     def title(self, msg: str) -> None:
         self.log(msg)
         m = _STEP.match(msg)
-        if m:
-            self.send({"t": "step", "n": int(m.group(1)), "total": int(m.group(2) or 0), "title": m.group(3)})
+        if m:                                    # "Step 3 of 9: <title>": the counter is ours, the title is prose
+            self.send({"t": "step", "n": int(m.group(1)), "total": int(m.group(2) or 0),
+                       "title": self._text(m.group(3))})
         else:
-            self.send({"t": "title", "text": msg})
+            self.send({"t": "title", "text": self._text(msg)})
 
     def warn(self, msg: str) -> None:
-        self.say("WARNING: " + msg)
+        self.log("WARNING: " + str(msg))
+        self._emit(i18n.t("WARNING: ") + self._text(msg), "warn")
 
     def box(self, lines) -> None:
         for line in lines:
             self.log(line)
-        self.send({"t": "box", "lines": [str(x) for x in lines]})
+        self.send({"t": "box", "lines": [self._text(x) for x in lines]})
 
     def progress_file(self, path, total: int) -> None:
         self._progress = (Path(path), int(total))
@@ -137,6 +147,7 @@ class EngineUI(UI):
         self._seq += 1
         pid = f"p{self._seq}"
         self._pending = pid
+        text = self._text(text)
         self.log(f"? [{kind}] {text}")
         self.send(dict({"t": "prompt", "id": pid, "kind": kind, "text": text}, **extra))
         value = self._replies.get()
@@ -154,7 +165,8 @@ class EngineUI(UI):
             raise InstallerError("Stopped at your request. Nothing more was done.", EXIT_ABORTED)
 
     def require_word(self, word: str, what: str) -> None:
-        ans = str(self._ask_app("word", f"Type {word} to {what}.", word=word, what=what)).strip()
+        ans = str(self._ask_app("word", i18n.t("Type %s to %s.") % (word, i18n.t(what)),
+                                word=word, what=i18n.t(what))).strip()
         if ans != word:
             raise InstallerError(f"Stopped: you did not type {word}. Nothing was written for this step.",
                                  EXIT_ABORTED)
@@ -178,16 +190,19 @@ class EngineUI(UI):
     # installation falls back to its text prompts when `screen` is missing)
     def screen(self, key: str, headline: str, text: str = "", actions=(), icon: str = "info", button: str = "Continue",
                secondary=None, style: str = "normal", checkbox=None, lock: bool = False) -> str:
-        v = self._ask_app("screen", headline, key=key, headline=headline, body=text, actions=list(actions), icon=icon,
-                          button=button, secondary=secondary, style=style, checkbox=checkbox, lock=lock)
+        v = self._ask_app("screen", headline, key=key, headline=self._text(headline), body=self._text(text),
+                          actions=[self._text(a) for a in actions], icon=icon, button=self._text(button),
+                          secondary=self._text(secondary) if secondary else None, style=style,
+                          checkbox=self._text(checkbox) if checkbox else None, lock=lock)
         return "primary" if v in ("primary", True) else "secondary"
 
     def select(self, key: str, headline: str, options, text: str = "", icon: str = "info", button: str = "Continue",
                secondary=None):
         """Pick one entry of a drop-down list (nothing is preselected). Returns its index, or None for the secondary
         button (refresh)."""
-        v = self._ask_app("select", headline, key=key, headline=headline, body=text, options=[str(o) for o in options],
-                          icon=icon, button=button, secondary=secondary)
+        v = self._ask_app("select", headline, key=key, headline=self._text(headline), body=self._text(text),
+                          options=[self._text(o) for o in options], icon=icon, button=self._text(button),
+                          secondary=self._text(secondary) if secondary else None)
         try:
             return int(v)
         except (TypeError, ValueError):
@@ -196,13 +211,13 @@ class EngineUI(UI):
     def working(self, headline: str, text: str = "") -> None:
         self.log(f"... {headline} {text}")
         self._progress = None
-        self.send({"t": "working", "headline": headline, "body": text})
+        self.send({"t": "working", "headline": self._text(headline), "body": self._text(text)})
 
     def phases(self, names, index: int) -> None:
-        self.send({"t": "phases", "names": list(names), "index": int(index)})
+        self.send({"t": "phases", "names": [self._text(n) for n in names], "index": int(index)})
 
     def facts(self, items) -> None:
-        self.send({"t": "facts", "items": [[str(a), str(b)] for a, b in items]})
+        self.send({"t": "facts", "items": [[self._text(a), self._text(b)] for a, b in items]})
 
     def choose(self, prompt: str, options) -> int:
         try:
@@ -265,7 +280,7 @@ def run_engine(t, a, fn, help_screen) -> int:
     try:
         code = fn(t, ui, a)
     except InstallerError as e:
-        ui.say(f"ERROR: {e}")
+        ui.say(f"ERROR: {i18n.t(str(e))}")
         code = e.code
     except Exception as e:                           # unexpected: keep the traceback in the log
         ui.log(traceback.format_exc())
@@ -277,7 +292,8 @@ def run_engine(t, a, fn, help_screen) -> int:
     else:                                            # the precise reason beats "see the messages above"
         result = ui.last_problem or ui.result or "NOT DONE: see the details."
     help_lines = [] if code == EXIT_OK else list(help_screen.get(code, help_screen[EXIT_START]))
-    ui.send({"t": "done", "code": code, "result": result, "next": list(getattr(ui, "next_steps", []) or []),
-             "help": help_lines, "log": str(ui.log_path)})
+    ui.send({"t": "done", "code": code, "result": ui._text(result),
+             "next": [ui._text(x) for x in (getattr(ui, "next_steps", []) or [])],
+             "help": [ui._text(x) for x in help_lines], "log": str(ui.log_path)})
     ui.close()
     return code

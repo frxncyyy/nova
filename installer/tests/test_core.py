@@ -3,13 +3,14 @@ import hashlib
 import json
 import struct
 import unittest
+import zipfile
 import zlib
 
 from helpers import (P12, P13, REPO, T, MemCamera, ScriptRunner, have, isolate_state, pkgmod, quiet_ui, thumb_bl,
                      paths)
 from gx80inst import EXIT_OK, EXIT_REFUSED, EXIT_VERIFY, InstallerError
 from gx80inst.camera import FakeCamera, collect_facts
-from gx80inst.targets import Targets, decide
+from gx80inst.targets import Targets, decide, parse_platform_code
 
 isolate_state()
 PROFS = (P12, P13)
@@ -166,6 +167,27 @@ class TestOfficialFile(unittest.TestCase):
             pkgmod.find_official(p)
         self.assertEqual(cm.exception.code, EXIT_VERIFY)
 
+    def test_regional_official_names_are_listed_and_accepted(self):
+        p = json.loads(json.dumps(P13))
+        self.assertEqual(p["official_package"]["names"],
+                         ["GX80_V13.bin", "GX85_V13.bin", "GX7M2V13.bin"])
+        p["official_package"]["search"] = ["tmp/dist_work/tests/nowhere/GX80_V13.bin"]
+        with self.assertRaises(InstallerError) as cm:
+            pkgmod.find_official(p)
+        self.assertIn("GX7M2V13.bin", str(cm.exception))
+
+    def test_japanese_member_is_found_inside_the_zip(self):
+        work = paths.work_dir() / "tests" / "jp_zip"
+        work.mkdir(parents=True, exist_ok=True)
+        zpath = work / "GX7M2V13.zip"
+        with zipfile.ZipFile(zpath, "w") as z:
+            z.writestr("GX7M2V13.bin", b"not the real firmware")
+        p = json.loads(json.dumps(P13))
+        p["official_package"]["search"] = [str(zpath)]
+        with self.assertRaises(InstallerError) as cm:
+            pkgmod.find_official(p)
+        self.assertEqual(cm.exception.code, EXIT_VERIFY)   # member was found, extracted and then failed the check
+
 
 class TestKeyGuard(unittest.TestCase):
     def test_missing_key_is_never_created(self):
@@ -224,6 +246,19 @@ class TestDecisionRegionsModels(unittest.TestCase):
             d = decide(T, FakeCamera(T, f"stock,model={m}").facts())
             self.assertFalse(d.supported, m)
             self.assertEqual(d.exit_code, EXIT_REFUSED)
+
+    def test_platform_code_is_read_or_taken_from_the_model_table(self):
+        self.assertEqual(T.card_prefix("DMC-GX80"), "GX80_")
+        self.assertIsNone(T.card_prefix("DMC-GX85"))    # no GX85 platform code observed: keep the tested GX80_ name
+        self.assertEqual(T.card_prefix("DMC-GX7MK2"), "GX7M2")
+        self.assertIsNone(T.card_prefix("DMC-GX9"))
+        self.assertEqual(parse_platform_code(b"GX7M2\x00\x00"), "GX7M2")
+        self.assertEqual(parse_platform_code(b"GX80_\x00\x00"), "GX80_")
+        self.assertIsNone(parse_platform_code(b"\x00" * 6))
+        self.assertIsNone(parse_platform_code(b"\xffGX7"))
+        for model, code in (("DMC-GX80", "GX80_"), ("DMC-GX7MK2", "GX7M2")):
+            self.assertEqual(decide(T, FakeCamera(T, f"stock,model={model}").facts()).platform_code, code, model)
+        self.assertEqual(decide(T, FakeCamera(T, "stock,model=DMC-GX85").facts()).platform_code, "")
 
     def test_versions(self):
         self.assertEqual(decide(T, FakeCamera(T, "stock,fw=v1.3").facts()).profile["id"], "v1.3")

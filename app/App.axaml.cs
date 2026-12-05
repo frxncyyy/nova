@@ -9,6 +9,7 @@ public partial class App : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
+        Strings.Apply(this);        // the window's {DynamicResource S.…} texts, in the user's language
     }
 
     public override void OnFrameworkInitializationCompleted()

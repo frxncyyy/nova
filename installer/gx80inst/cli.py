@@ -23,7 +23,7 @@ import sys
 from pathlib import Path
 
 from . import (EXIT_ABORTED, EXIT_OK, EXIT_REFUSED, EXIT_START, EXIT_VERIFY, EXIT_WRITE, InstallerError,
-               __version__, paths, usbshim)
+               __version__, i18n, paths, usbshim)
 from . import card as cardmod
 from .camera import FakeCamera, RealCamera, ScriptRunner
 from .flow import Flow
@@ -71,7 +71,7 @@ def cmd_env(t, ui, a) -> int:
         ui.say(f"  {extra}: {'found' if (root / extra).exists() else 'MISSING (needed by gx80_pubkey_patch.py)'}")
     miss = rebuild_prerequisites()
     ui.say("  rebuild self-test (maintainer only): " + ("available" if not miss else "not available here"))
-    ui.say("Result: " + ("ready" if ok else "NOT READY (see the problems above)"))
+    ui.say(i18n.t("Result: %s") % i18n.t("ready" if ok else "NOT READY (see the problems above)"))
     return EXIT_OK if ok else EXIT_START
 
 
@@ -79,7 +79,7 @@ def cmd_check(t, ui, a) -> int:
     flow = Flow(t, ui, make_camera(t, ui, a.simulate), ScriptRunner(ui, True))
     ui.say("Read-only check. Nothing is written to the camera.")
     d = flow.check()
-    ui.result = ("OK: this camera can be used (" + d.summary() + ")." if d.supported
+    ui.result = (i18n.t("OK: this camera can be used (%s).") % d.summary() if d.supported
                  else "NOT USABLE: see PROBLEM above. Nothing was changed.")
     return d.exit_code
 
@@ -215,8 +215,8 @@ def offer_udev_rule(ui) -> None:
 def cmd_wizard(t, ui, a) -> int:
     """The text version of the guided installation: computer check, then install or remove NOVA."""
     ui.box(["GX80 installer " + __version__,
-            "Prepares a Lumix GX80 / GX85 / GX7 Mark II for NOVA. You need: the camera with a FULLY",
-            "CHARGED battery, its USB cable, its SD card and a card reader on this computer."])
+            "Prepares a Lumix GX80 / GX85 / GX7 Mark II for NOVA. You need: the camera with a FULLY CHARGED "
+            "battery, its USB cable, its SD card and a card reader on this computer."])
     offer_udev_rule(ui)
     if selftest(t, ui, quiet=True) != EXIT_OK:
         ui.result = "NOT DONE: this computer is not ready (see PROBLEM above). Nothing was changed."
@@ -298,7 +298,7 @@ def selftest(t, ui, quiet: bool = False) -> int:
             ui.say("  ok: " + n)
     for p in probs:
         ui.say("  PROBLEM: " + p)
-    ui.say("Computer check: " + ("passed" if not probs else "NOT passed"))
+    ui.say(i18n.t("Computer check: %s") % i18n.t("passed" if not probs else "NOT passed"))
     return EXIT_OK if not probs else EXIT_START
 
 
@@ -313,6 +313,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="gx80inst", description="GX80 first-time installer")
     ap.add_argument("--version", action="version", version=f"gx80inst {__version__}")
     ap.add_argument("--log-dir", help="where to write the log file")
+    ap.add_argument("--lang", choices=tuple(i18n.LANGUAGES),
+                    help="language of the installer's own text (default: NOVA_LANG, then the system language)")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     s = sub.add_parser("engine", help="the installation for the native app (JSON lines on stdin/stdout)")
@@ -394,6 +396,7 @@ def cmd_engine_placeholder(t, ui, a):          # replaced in main(); the parser 
 
 def main(argv=None) -> int:
     a = build_parser().parse_args(argv)
+    i18n.set_language(i18n.detect(a.lang))
     if a.cmd == "engine":                      # protocol on stdout only: no text-UI output at all
         from .engine import run_engine
         try:
@@ -411,7 +414,7 @@ def main(argv=None) -> int:
         code = a.fn(t, ui, a)
     except InstallerError as e:
         ui.say("")
-        ui.say(f"ERROR: {e}")
+        ui.say("ERROR: " + ui._text(str(e)))
         code = e.code
     except KeyboardInterrupt:
         ui.say("\nStopped (Ctrl+C).")

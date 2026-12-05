@@ -86,6 +86,15 @@ class TestDryRun(FlowBase):
         self.assertIn("GX80_V13.bin", out)
         self.assertNotIn("pubkey", [c[0] for c in runner.history])
 
+    def test_dry_run_japanese_body_uses_its_own_card_name(self):
+        ui = quiet_ui([])
+        runner = RecordingRunner(ui, dry_run=True)
+        Flow(T, ui, FakeCamera(T, "stock,fw=v1.3,model=DMC-GX7MK2"), runner, dry_run=True).install()
+        out = ui.out.getvalue()
+        self.assertIn("GX7M2V13.bin", out)
+        self.assertIn("DCIM/NOVAHOLD", out)
+        self.assertNotIn("GX80_V13.bin", out)
+
     def test_dry_run_from_keyed_does_only_the_loader_update(self):
         ui = quiet_ui([])
         self.assertEqual(Flow(T, ui, FakeCamera(T, "keyed"), RecordingRunner(ui, True), dry_run=True).install(),

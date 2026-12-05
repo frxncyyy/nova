@@ -1,7 +1,11 @@
 """Prepare the SD card (in the computer's card reader) for each camera-side step, and verify the copy.
 
-Card layouts reproduce the owner's flashes (GX80_MOD_STATUS.md): the package alone in the card root as
-GX80_V12.bin (flashes 1 and 2: "altri file in hold/"), plus the test GX80LDR.BIN for the loader flash (flash 3).
+Card layouts reproduce the owner's flashes (GX80_MOD_STATUS.md): the package alone in the card root, plus the test
+GX80LDR.BIN for the loader flash. The card name is not the same on every body: Panasonic names the update file
+<platform code>V<version>.bin, and the code is read from the camera's EEPROM ("GX80_" international, "GX7M2"
+Japanese GX7 Mark II). The Japanese body also refuses a card root that holds anything else, so for a body whose
+platform code differs from the profile's, every other root entry is moved into DCIM/NOVAHOLD/ and held files get a
+.hold suffix (so no second firmware-looking name is left anywhere).
 Card helpers (DCIM check, case-insensitive names, fsync'd writes) are reused from dist/nova_card.py.
 """
 from __future__ import annotations
@@ -9,6 +13,7 @@ from __future__ import annotations
 import datetime as _dt
 import hashlib
 import os
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -20,6 +25,47 @@ from .targets import Targets
 
 HOLD_DIR = "GX80HOLD"
 LOADER_FILE = "GX80LDR.BIN"
+NOVA_HOLD_DIR = "NOVAHOLD"          # inside DCIM: the card root stays free for the update package alone
+HELD_SUFFIX = ".hold"
+# Root entries that belong to the operating system and are ignored by the camera; moving them is not possible
+# (they are open) and not needed.
+SYSTEM_ENTRIES = {"SYSTEM VOLUME INFORMATION", "$RECYCLE.BIN", ".TRASHES", ".SPOTLIGHT-V100", ".FSEVENTS",
+                  "FOUND.000", "LOST.DIR"}
+
+
+def package_file_name(prof: dict, platform_code: str = "") -> str:
+    """The name Panasonic's update check expects: <platform code>V<version>.bin, e.g. GX80_V13.bin / GX7M2V13.bin."""
+    code = (platform_code or "").strip().upper()
+    if code:
+        return f"{code}V{str(prof['label']).replace('.', '')}.bin"
+    return prof["card_name"]
+
+
+def for_model(prof: dict, platform_code: str = "") -> dict:
+    """Copy of the profile that carries the card name and layout this body needs.
+
+    No platform code (not read, old firmware): the profile's own name and the classic layout, exactly as before.
+    A code different from the profile's own (Japanese GX7M2 vs GX80_) also selects the single-file root layout."""
+    p = dict(prof)
+    code = (platform_code or "").strip().upper()
+    if not code:
+        return p
+    p["card_name"] = package_file_name(prof, code)
+    own_prefix = prof["card_name"].upper().split("V", 1)[0]
+    if code != own_prefix:
+        p["card_layout"] = "single"
+    return p
+
+
+def is_system_entry(name: str) -> bool:
+    return name.upper() in SYSTEM_ENTRIES
+
+
+def root_entries(card: Path) -> list[Path]:
+    try:
+        return [Path(e.path) for e in os.scandir(card) if not is_system_entry(e.name)]
+    except OSError:
+        return []
 
 
 def _nova_card():
@@ -47,7 +93,11 @@ def plan_files(t: Targets, prof: dict, purpose: str) -> tuple[list, list]:
         name = prof["restore_package"] if purpose == "restore" else purpose.split(":", 1)[1]
         p = prof["packages"][name]
         writes.append((prof["card_name"], f"package '{name}'", package_path(prof, name), p["sha256"], name))
-        if purpose != "restore" and p["result_state"] == "installed":
+        # A body that only offers the update when the root holds nothing but the package (Japanese GX7M2) must not
+        # find the test file next to it: it would be a second root file and can hide the update question. The loader
+        # test is written by the repair step after the flash instead (flow.loader_repair).
+        if (purpose != "restore" and p["result_state"] == "installed"
+                and prof.get("card_layout") != "single"):
             writes.append((LOADER_FILE, "test payload (loader/payload_a.bin)", test_payload(prof),
                            prof["test_payload"]["sha256"], None))
     elif purpose == "loader-test":      # repair: only the test file the camera's SD loader runs at power-on
@@ -402,27 +452,40 @@ def prepare(t: Targets, prof: dict, card: Path, purpose: str, ui, dry_run: bool 
             ui.say(f"Checking {what}: {src.name} ...")
             verify_package(t, prof, pkg)
 
-    # what to move out of the card root into GX80HOLD/<stamp>/
+    # What to move out of the card root. International bodies use GX80HOLD; a body with another platform code
+    # (Japanese GX7M2) must see a root that holds nothing but the package, so everything else goes into
+    # DCIM/NOVAHOLD and files are renamed with .hold so no second firmware-looking name remains.
+    single = prof.get("card_layout") == "single" and (purpose.startswith("flash:")
+                                                      or purpose in ("restore", "loader-test"))
     tp_sha = prof["test_payload"]["sha256"]
     holds = []
-    for f in root_files(card):
-        up = f.name.upper()
-        if purpose == "final":
-            if up == prof["card_name"].upper():
-                holds.append(f)
-            elif up == LOADER_FILE and sha_file(f) == tp_sha:
-                holds.append(f)
-        elif purpose == "loader-test":
-            if up.endswith(".NOVATMP"):        # a file whose rename never reached the card
-                holds.append(f)
-        else:
-            holds.append(f)     # the owner flashed with nothing else in the card root
+    if single:
+        holds = [f for f in root_entries(card) if not (f.is_dir() and f.name.upper() == "DCIM")]
+    else:
+        for f in root_files(card):
+            up = f.name.upper()
+            if purpose == "final":
+                if up == prof["card_name"].upper():
+                    holds.append(f)
+                elif up == LOADER_FILE and sha_file(f) == tp_sha:
+                    holds.append(f)
+            elif purpose == "loader-test":
+                if up.endswith(".NOVATMP"):        # a file whose rename never reached the card
+                    holds.append(f)
+            else:
+                holds.append(f)     # the owner flashed with nothing else in the card root
 
     need = sum((src.stat().st_size if isinstance(src, Path) else len(src)) for _, _, src, _, _ in writes)
     free = shutil.disk_usage(card).free
     ui.title(f"SD card: {card}  ({purpose})")
+    if single:
+        ui.say(f"  This body expects the update package as {prof['card_name']} and a card root with nothing "
+               "else in it.")
     for f in holds:
-        ui.say(f"  move   {f.name}  ->  {HOLD_DIR}/<date-time>/{f.name}")
+        where = f"{NOVA_HOLD_DIR} (inside DCIM)/<date-time>/{f.name}" if single else f"{HOLD_DIR}/<date-time>/{f.name}"
+        if single and f.is_file():
+            where += HELD_SUFFIX
+        ui.say(f"  move   {f.name}  ->  {where}")
     for name, what, src, digest, _ in writes:
         ui.say(f"  write  {name}  ({what}, SHA-256 {digest[:16]}...)")
     if purpose == "final" and nova_zip:
@@ -440,15 +503,20 @@ def prepare(t: Targets, prof: dict, card: Path, purpose: str, ui, dry_run: bool 
 
     try:
         if holds:
-            hold = nc.unique_dir(card / HOLD_DIR, stamp())
+            if single:
+                hold = nc.unique_dir(card / "DCIM" / NOVA_HOLD_DIR, stamp())
+            else:
+                hold = nc.unique_dir(card / HOLD_DIR, stamp())
             hold.mkdir(parents=True)
             for f in holds:
-                before = sha_file(f)
-                dst = hold / f.name
+                dst = hold / (f.name + HELD_SUFFIX if single and f.is_file() else f.name)
+                before = sha_file(f) if f.is_file() else None
                 shutil.move(str(f), str(dst))
-                if sha_file(dst) != before:
+                if before is not None and sha_file(dst) != before:
                     raise InstallerError(f"moving {f.name} to {hold} changed it", EXIT_WRITE)
-            ui.say(f"Moved {len(holds)} file(s) to {hold}")
+            ui.say(f"Moved {len(holds)} item(s) to {hold}")
+            if single:
+                ui.say("The card root now holds only " + ", ".join(w[0] for w in writes) + " (and DCIM).")
         for name, what, src, digest, _ in writes:
             data = src.read_bytes() if isinstance(src, Path) else src
             dst = nc.target_path(card, name)
@@ -515,9 +583,17 @@ def check_card(t: Targets, prof: dict, card: Path, purpose: str, ui) -> int:
             bad.append(f"{name} differs")
         else:
             ui.say(f"  OK  {name} ({what})")
-    others = [f.name for f in root_files(Path(card)) if f.name.upper() not in {w[0].upper() for w in writes}]
-    if others and purpose != "final":
-        ui.warn("other files in the card root: " + ", ".join(others) + " (the owner flashed with none)")
+    if purpose != "final":
+        if prof.get("card_layout") == "single":
+            allowed = {w[0].upper() for w in writes} | {"DCIM"}
+            others = [f.name for f in root_entries(Path(card)) if f.name.upper() not in allowed]
+            if others:
+                ui.warn("the card root still holds: " + ", ".join(others) + " (this body expects only the update "
+                        "package there; the camera will not see it)")
+        else:
+            others = [f.name for f in root_files(Path(card)) if f.name.upper() not in {w[0].upper() for w in writes}]
+            if others:
+                ui.warn("other files in the card root: " + ", ".join(others) + " (the owner flashed with none)")
     if bad:
         raise InstallerError("card check failed: " + "; ".join(bad), EXIT_VERIFY)
     return 0

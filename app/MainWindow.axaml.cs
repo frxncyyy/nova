@@ -50,11 +50,11 @@ public partial class MainWindow : Window
     {
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = string.IsNullOrEmpty(hint) ? "Choose the file" : "Choose " + hint,
+            Title = string.IsNullOrEmpty(hint) ? Strings.Get("S.ChooseFileTitle") : Strings.Format("S.ChooseNamed", hint),
             AllowMultiple = false,
             FileTypeFilter = new[]
             {
-                new FilePickerFileType("Firmware (.bin or .zip)") { Patterns = new[] { "*.bin", "*.BIN", "*.zip", "*.ZIP" } },
+                new FilePickerFileType(Strings.Get("S.FirmwareFileType")) { Patterns = new[] { "*.bin", "*.BIN", "*.zip", "*.ZIP" } },
                 FilePickerFileTypes.All,
             },
         });

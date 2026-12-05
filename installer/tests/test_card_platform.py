@@ -35,6 +35,47 @@ class CardBase(unittest.TestCase):
         self.addCleanup(p.stop)
 
 
+class TestJapaneseCardName(CardBase):
+    """A body whose platform code is not GX80_ (the Japanese GX7M2) names the package after its own code and
+    must see a card root that holds nothing but that package."""
+
+    def test_japanese_body_gets_its_own_card_name_and_layout(self):
+        p13 = cardmod.for_model(fake_profile(self.work, P13), "GX7M2")
+        self.assertEqual(p13["card_name"], "GX7M2V13.bin")
+        self.assertEqual(p13["card_layout"], "single")
+        self.assertEqual(p13["label"], P13["label"])
+
+    def test_international_body_keeps_its_name_and_layout(self):
+        p13 = cardmod.for_model(fake_profile(self.work, P13), "GX80_")
+        self.assertEqual(p13["card_name"], "GX80_V13.bin")
+        self.assertNotIn("card_layout", p13)
+
+    def test_no_platform_code_leaves_the_profile_alone(self):
+        p13 = cardmod.for_model(fake_profile(self.work, P13), "")
+        self.assertEqual(p13["card_name"], "GX80_V13.bin")
+        self.assertNotIn("card_layout", p13)
+
+    def test_flash_key_parks_every_root_entry_inside_dcim(self):
+        p13 = cardmod.for_model(fake_profile(self.work, P13), "GX7M2")
+        cardmod.prepare(T, p13, self.card, "flash:key", quiet_ui(["y"]))
+        self.assertEqual(sorted(p.name for p in self.card.iterdir()), ["DCIM", "GX7M2V13.bin"])
+        self.assertFalse((self.card / "GX80HOLD").exists())
+        self.assertEqual([p.name for p in (self.card / "DCIM" / "NOVAHOLD").rglob("*.hold")],
+                         ["OLD.BIN.hold"])
+
+    def test_flash_loader_on_a_japanese_body_writes_only_the_package(self):
+        p13 = cardmod.for_model(fake_profile(self.work, P13), "GX7M2")
+        cardmod.prepare(T, p13, self.card, "flash:loader6", quiet_ui(["y"]))
+        self.assertEqual(sorted(p.name for p in self.card.iterdir()), ["DCIM", "GX7M2V13.bin"])
+        self.assertFalse((self.card / "GX80LDR.BIN").exists())
+
+    def test_loader_test_card_has_only_the_loader_at_root(self):
+        p13 = cardmod.for_model(fake_profile(self.work, P13), "GX7M2")
+        with mock.patch.object(cardmod, "settle_card", lambda *a, **k: "synced"):
+            cardmod.prepare(T, p13, self.card, "loader-test", quiet_ui([]), confirm=False)
+        self.assertEqual(sorted(p.name for p in self.card.iterdir()), ["DCIM", "GX80LDR.BIN"])
+
+
 class TestCardLayouts(CardBase):
     def test_flash_key_layout(self):
         cardmod.prepare(T, self.prof, self.card, "flash:key", quiet_ui(["y"]))

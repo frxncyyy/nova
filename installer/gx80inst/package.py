@@ -103,6 +103,13 @@ def check_project_key(t: Targets) -> Path:
 
 # ---------------------------------------------------------------------------- rebuild self-test
 
+def official_names(o: dict) -> list[str]:
+    """Accepted file names for Panasonic's official package: the same bytes are published under a name per body
+    (GX80_V13.bin, GX85_V13.bin, Japanese GX7M2V13.bin)."""
+    names = o.get("names") or [o["name"]]
+    return [n for n in names if isinstance(n, str)]
+
+
 def official_candidates(prof: dict, explicit: Optional[str] = None) -> list[Path]:
     o = prof["official_package"]
     cands = [explicit] if explicit else []
@@ -127,7 +134,9 @@ def find_official(prof: dict, explicit: Optional[str] = None) -> Path:
             import zipfile
             try:
                 with zipfile.ZipFile(p) as z:
-                    member = next((n for n in z.namelist() if n.upper().endswith(o["name"].upper())), None)
+                    names = [n.upper() for n in official_names(o)]
+                    member = next((n for n in z.namelist()
+                                   if any(n.upper().endswith(x) for x in names)), None)
                     if member is None:
                         continue
                     dst = paths.work_dir() / "official" / o["name"]
@@ -148,11 +157,12 @@ def find_official(prof: dict, explicit: Optional[str] = None) -> Path:
 
 def official_missing_text(prof: dict) -> str:
     o = prof["official_package"]
+    names = official_names(o)
     return (f"The official Panasonic firmware file {o['name']} (version {prof['label']}) is needed for this step "
             f"but was not found.\n  Download '{o['download']}' from Panasonic's support site "
-            f"({o['download_site']}), unpack it if needed, and put {o['name']} into the folder "
-            f"{paths.repo_root() / 'firmware'}.\n  The file must be exactly {o['size']} bytes with SHA-256 "
-            f"{o['sha256']}.")
+            f"({o['download_site']}), unpack it if needed, and put it into the folder "
+            f"{paths.repo_root() / 'firmware'}.\n  Accepted names (same bytes, one per body): {', '.join(names)}.\n"
+            f"  The file must be exactly {o['size']} bytes with SHA-256 {o['sha256']}.")
 
 
 def rebuild_prerequisites() -> list[str]:

@@ -15,6 +15,11 @@ INSTALLER = HERE.parent
 sys.path.insert(0, str(INSTALLER))
 sys.dont_write_bytecode = True
 
+# The suite reads the installer's English wording (its screens and result lines are asserted as text), so it must not
+# follow the machine's own language: on a Chinese Windows the whole installation would come out in Chinese and every
+# such assertion would fail. `test_i18n` switches language itself and puts this back.
+os.environ["NOVA_LANG"] = "en"
+
 from gx80inst import paths  # noqa: E402
 from gx80inst import package as pkgmod  # noqa: E402
 from gx80inst.camera import ScriptRunner  # noqa: E402

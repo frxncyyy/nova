@@ -182,9 +182,14 @@ public sealed class MainViewModel : Observable
     }
 
     private bool _demo;
+    private bool _sawWorking;      // the engine has said what it is doing: the first wait is over
     private string _hint = "";
     private string _url = "";
     public bool HasUrl => _url.Length > 0 && _kind == "file";
+
+    /// <summary>The answer the secondary button of an update question sends. Not translated: it is a value on the
+    /// wire, and the engine only needs to see that it is not "ok".</summary>
+    private const string SomethingElse = "Something else happened";
 
     // ------------------------------------------------------------ start
     private void Begin(bool demo, string? mode)
@@ -192,16 +197,21 @@ public sealed class MainViewModel : Observable
         try
         {
             _demo = demo;
-            ShowWorking("Starting…", "");
-            var road = mode == "uninstall" ? new[] { "Connect", "Prepare card", "Remove", "Finish" }
-                                           : new[] { "Connect", "Back up", "Update 1", "Update 2", "Finish" };
+            _sawWorking = false;
+            ShowWorking(Strings.Get("VM.Starting"), "");
+            var road = mode == "uninstall"
+                ? new[] { Strings.Get("VM.PhaseConnect"), Strings.Get("VM.PhasePrepareCard"),
+                          Strings.Get("VM.PhaseRemove"), Strings.Get("VM.PhaseFinish") }
+                : new[] { Strings.Get("VM.PhaseConnect"), Strings.Get("VM.PhaseBackUp"),
+                          Strings.Get("VM.PhaseUpdate1"), Strings.Get("VM.PhaseUpdate2"),
+                          Strings.Get("VM.PhaseFinish") };
             SetPhases(road, -1);   // the road ahead, until the engine says otherwise
             _engine.Start(demo, mode: mode);
         }
         catch (Exception e)
         {
-            Finish(false, "The installer engine could not be started.", Array.Empty<string>(),
-                   new[] { "The installer files are incomplete. Download the installer again and keep its folder together.", e.Message }, "");
+            Finish(false, Strings.Get("VM.EngineFailed"), Array.Empty<string>(),
+                   new[] { Strings.Get("VM.FilesIncomplete"), e.Message }, "");
         }
     }
 
@@ -231,7 +241,7 @@ public sealed class MainViewModel : Observable
                     foreach (var it in arr.EnumerateArray())
                         Facts.Add(new FactVM { Label = it[0].GetString() ?? "", Value = it[1].GetString() ?? "" });
                 break;
-            case "working": ShowWorking(m.Str("headline"), m.Str("body")); break;
+            case "working": _sawWorking = true; ShowWorking(m.Str("headline"), m.Str("body")); break;
             case "progress":
                 long done = m.Long("done"), total = m.Long("total");
                 if (total > 0 && IsWorking) { Indeterminate = false; Progress = 100.0 * done / total; Raise(nameof(Percent)); }
@@ -265,7 +275,7 @@ public sealed class MainViewModel : Observable
         Actions.Clear(); Options.Clear(); Choices.Clear(); SelectedChoice = -1;
         Typed = ""; Checked = false; _hint = m.Str("hint");
         string icon = "info", style = "normal";
-        string headline = text, body = "", button = "Continue", secondary = "", checkbox = "";
+        string headline = text, body = "", button = Strings.Get("VM.Continue"), secondary = "", checkbox = "";
 
         switch (_kind)
         {
@@ -273,26 +283,30 @@ public sealed class MainViewModel : Observable
                 _currentKey = m.Str("key");
                 headline = m.Str("headline"); body = m.Str("body");
                 icon = m.Str("icon", "info"); style = m.Str("style", "normal");
-                button = m.Str("button", "Continue"); secondary = m.Str("secondary"); checkbox = m.Str("checkbox");
+                button = m.Str("button", Strings.Get("VM.Continue")); secondary = m.Str("secondary");
+                checkbox = m.Str("checkbox");
                 var n = 1;
                 foreach (var a in m.Lines("actions")) Actions.Add(new ActionVM { Number = n++, Text = a });
                 break;
             case "select":
                 _currentKey = m.Str("key");
                 headline = m.Str("headline"); body = m.Str("body");
-                icon = m.Str("icon", "info"); button = m.Str("button", "Continue"); secondary = m.Str("secondary");
+                icon = m.Str("icon", "info"); button = m.Str("button", Strings.Get("VM.Continue"));
+                secondary = m.Str("secondary");
                 foreach (var o in m.Lines("options")) Choices.Add(o);
                 break;
-            case "continue": button = "Continue"; secondary = "Cancel"; break;
-            case "yesno": button = "Yes"; secondary = "No"; break;
-            case "wait": button = "Done, continue"; break;
-            case "update": headline = "Update in progress"; button = "The camera restarted by itself"; secondary = "Something else happened"; icon = "chip"; style = "danger"; body = text; break;
-            case "word": button = "Continue"; secondary = "Cancel"; break;
-            case "text": button = "Continue"; break;
+            case "continue": button = Strings.Get("VM.Continue"); secondary = Strings.Get("VM.Cancel"); break;
+            case "yesno": button = Strings.Get("VM.Yes"); secondary = Strings.Get("VM.No"); break;
+            case "wait": button = Strings.Get("VM.DoneContinue"); break;
+            case "update":
+                headline = Strings.Get("VM.UpdateProgress"); button = Strings.Get("VM.Restarted");
+                secondary = Strings.Get("VM.SomethingElse"); icon = "chip"; style = "danger"; body = text; break;
+            case "word": button = Strings.Get("VM.Continue"); secondary = Strings.Get("VM.Cancel"); break;
+            case "text": button = Strings.Get("VM.Continue"); break;
             case "file":
-                headline = "We need Panasonic's firmware file";
+                headline = Strings.Get("VM.NeedFirmware");
                 body = (text.StartsWith("(demo)") ? text + " " : "") +
-                       $"Download {(_hint.Length > 0 ? _hint : "the firmware")} from Panasonic's support page (unpack it if it came as an .exe or .zip), then choose it here. The installer checks that it is the genuine file.";
+                       Strings.Format("VM.DownloadHint", _hint.Length > 0 ? _hint : "the firmware");
                 icon = "chip"; _url = m.Str("url");
                 break;
             case "choice":
@@ -338,7 +352,7 @@ public sealed class MainViewModel : Observable
             case "select": Answer("refresh"); break;
             case "continue": Answer(false); break;
             case "yesno": Answer(false); break;
-            case "update": Answer("Something else happened"); break;
+            case "update": Answer(SomethingElse); break;
             case "word": _engine.Cancel(); break;
         }
     }
@@ -349,7 +363,7 @@ public sealed class MainViewModel : Observable
         var id = _promptId; _promptId = null; _kind = "";
         Log("> " + (value is string s ? (s.Length == 0 ? "(done)" : s) : value));
         Banners.Clear();
-        ShowWorking(WorkHeadline == "Starting…" ? "Working…" : "One moment…", "");
+        ShowWorking(Strings.Get(_sawWorking ? "VM.OneMoment" : "VM.Working"), "");
         _engine.Reply(id, value);
     }
 
@@ -384,7 +398,7 @@ public sealed class MainViewModel : Observable
     private void OnExited(int code, string stderr)
     {
         if (IsDone) return;
-        Finish(false, "The installer engine stopped unexpectedly (exit code " + code + ").", Array.Empty<string>(),
+        Finish(false, Strings.Format("VM.EngineStopped", code), Array.Empty<string>(),
                string.IsNullOrWhiteSpace(stderr) ? Array.Empty<string>() : new[] { stderr.Trim() }, "");
     }
 
@@ -394,7 +408,7 @@ public sealed class MainViewModel : Observable
         foreach (var p in Phases) p.State = ok ? 2 : p.State;
         Success = ok; LogPath = log;
         Log("RESULT: " + result);
-        Result = ok ? (_demo ? "Demo finished. Nothing was changed." : "All done. Your camera is ready for NOVA.") : result;
+        Result = ok ? Strings.Get(_demo ? "VM.DemoDone" : "VM.AllDone") : result;
         NextSteps.Clear(); HelpLines.Clear();
         var i = 1;
         foreach (var x in next) if (x.Trim().Length > 0) NextSteps.Add(new ActionVM { Number = i++, Text = x });
