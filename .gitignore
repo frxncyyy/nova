@@ -26,6 +26,9 @@ developer/tools/port13/cache/
 /keys/
 /tmp/
 /work/
+# Panasonic's own firmware images (any region), dropped at the root to build the v1.3 tree
+/GX*V1*.bin
+/*V1*.bin
 
 # release and installer artefacts
 tools/release/out/
