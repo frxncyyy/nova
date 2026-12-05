@@ -283,3 +283,11 @@ class TestReplayOwnerCamera(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestCardFileName(unittest.TestCase):
+    def test_card_name_follows_model(self):
+        from gx80inst.targets import card_file_name
+        for model, want in (("DMC-GX85", "GX85_V13.bin"), ("dmc-gx85\0", "GX85_V13.bin"),
+                            ("DMC-GX80", "GX80_V13.bin"), (None, "GX80_V13.bin"), ("DMC-GX7MK2", "GX80_V13.bin")):
+            self.assertEqual(card_file_name(P13, model), want, model)

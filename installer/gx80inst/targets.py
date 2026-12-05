@@ -197,6 +197,14 @@ UNKNOWN_VERSION = ("This camera has firmware version word 0x{v:04x}, which the i
                    "site, MENU > Setup > Version Disp. shows the version), then start the installer again.")
 
 
+def card_file_name(prof: dict, model: Optional[str]) -> str:
+    """Name the camera looks for on the SD card: the GX85 only offers GX85_Vxx.bin (same image as GX80_Vxx.bin)."""
+    name = prof["card_name"]
+    if model and "GX85" in model.replace("\0", "").upper():
+        return name.replace("GX80", "GX85", 1)
+    return name
+
+
 def decide(t: Targets, facts: CameraFacts) -> Decision:
     if facts.version_word is None:
         return Decision(False, "n/a", EXIT_REFUSED, ["The camera's firmware version could not be read."])
@@ -215,6 +223,7 @@ def decide(t: Targets, facts: CameraFacts) -> Decision:
     else:
         man, model = parse_identity(facts.identity)
         d.model = model
+        d.profile = dict(prof, card_name=card_file_name(prof, model))
         d.notes.append(f"model: {man} {model}")
         if man != ident["manufacturer"] or model not in ident["models"]:
             d.reasons.append(f"This camera reports itself as '{man} {model}'. Only the Panasonic DMC-GX80 / "
