@@ -1,0 +1,10 @@
+# Gradle / Android build output
+.gradle/
+build/
+app/build/
+
+# Debug APKs are built from source; don't commit binaries
+*.apk
+
+# OS
+.DS_Store
