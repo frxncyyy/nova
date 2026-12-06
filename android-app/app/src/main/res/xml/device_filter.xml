@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Panasonic Lumix Service USB (GX80/GX85/GX7MK2 ...): VID 0x04DA, PID 0x2370 -->
+    <usb-device vendor-id="1242" product-id="9072" />
+</resources>
