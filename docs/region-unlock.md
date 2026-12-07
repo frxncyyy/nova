@@ -83,8 +83,10 @@ If you ever want to restore the original region lock and the normal `LUMIX` shut
 
 1. Switch the camera **ON** with the mode dial on **P**.
 2. Hold **MENU/SET + RIGHT** (on the D-pad) while switching the camera **OFF**.
-3. The **INITIAL SETTINGS** area-selection screen appears. Pick your original area code (for example `EG` for Europe)
-   and confirm.
+3. The **INITIAL SETTINGS** area-selection screen appears.
+4. Press **DISP** once to disable【Strict】mode.
+5. Pick your original area code (for example `EG` for Europe)
+6. Press **RIGHT** on the D-pad twice to confirm.
 
 > **Note:** selecting an area in *INITIAL SETTINGS* resets camera settings to factory defaults and re-enables the
 > regional restrictions (including hiding `04da:2370` on normal boots).
