@@ -112,11 +112,29 @@ int nova_fs_ok(void)
     if (fs_card_back && now - fs_card_back < CARD_SETTLE_MS) return 0;
     return !rec && (!fs_rec_seen || now - fs_rec_seen >= FS_QUIET_MS);
 }
-int p_file_read(const char *path, void *dst, u32 max)
+static __attribute__((noinline)) int fs_size(fs_file *f)                                         /* fs_seek 0x317902 to the end (whence 2), then back to 0; -1 = unknown */
+{
+    long long (*sk)(fs_file *, int, long long, int) = (long long (*)(fs_file *, int, long long, int))(0x317902u | 1);
+    long long r = sk(f, 0, 0, 2), b = sk(f, 0, 0, 0);
+    if ((u32)((unsigned long long)r >> 32) != 0 || (u32)r >= 0x80000000u) return -1;
+    if ((u32)((unsigned long long)b >> 32) != 0 || (u32)b != 0) return -1;
+    return (int)(u32)r;
+}
+int p_file_read(const char *path, void *dst, u32 max)                   /* whole file up to max, in chunks, never asking past the end (fs_read errors there, cube.c b25) */
 {
     if (!nova_fs_ok()) return -1;
     fs_file f; if (fs_open(&f, path, 2, 0)) return -1;
-    int n = fs_read(&f, dst, max); fs_close(&f); return n;
+    u8 *d = dst; u32 tot = 0;
+    int size = fs_size(&f);
+    u32 lim = size >= 0 && (u32)size < max ? (u32)size : max;
+    while (tot < lim) {
+        u32 want = lim - tot; if (want > 512) want = 512;
+        int k = fs_read(&f, d + tot, want);
+        if (k <= 0) { if (size >= 0 && tot < lim) tot = 0xffffffffu; break; }   /* error, or the file is shorter than its size */
+        tot += (u32)k;
+        if ((u32)k < want && size < 0) break;                           /* unknown size: a short count is the end */
+    }
+    fs_close(&f); return tot == 0xffffffffu ? -1 : (int)tot;
 }
 int p_file_write(const char *path, const void *src, u32 len)
 {
@@ -124,6 +142,32 @@ int p_file_write(const char *path, const void *src, u32 len)
     S.heartbeat = 0; disp_alive();
     fs_file f; if (fs_open(&f, path, 1, 1)) return -1;
     int n = fs_write(&f, src, len); fs_close(&f); S.heartbeat = 0; return n;
+}
+/* Fixed container write: when the file already holds `total` bytes, overwrite only rec_len bytes at `off` through an
+ * existing read/write handle (no truncate, no create, no directory change). Otherwise create it once and write the
+ * record twice (both slots seeded identical). Returns 0 only when every write and the close succeeded. */
+int p_file_update(const char *path, const void *rec, u32 rec_len, u32 off, u32 total)
+{
+    if (!nova_fs_ok() || total != rec_len * 2) return -1;
+    S.heartbeat = 0; disp_alive();
+    fs_file f;
+    if (!fs_open(&f, path, 2, 2)) {                                      /* existing read/write (same access as g9_rating) */
+        int sz = fs_size(&f);
+        if (sz >= (int)total) {
+            long long (*sk)(fs_file *, int, long long, int) = (long long (*)(fs_file *, int, long long, int))(0x317902u | 1);
+            long long r = sk(&f, 0, (long long)off, 0);
+            int n = ((u32)r == off && (u32)((unsigned long long)r >> 32) == 0) ? fs_write(&f, rec, rec_len) : -1;
+            int c = fs_close(&f); S.heartbeat = 0;
+            return n == (int)rec_len && c == 0 ? 0 : -1;
+        }
+        fs_close(&f);
+        if (sz < 0) return -1;                                           /* unknown size: never risk the create path */
+    }
+    if (fs_open(&f, path, 1, 1)) return -1;
+    int n1 = fs_write(&f, rec, rec_len);
+    int n2 = n1 == (int)rec_len ? fs_write(&f, rec, rec_len) : -1;
+    int c = fs_close(&f); S.heartbeat = 0;
+    return n1 == (int)rec_len && n2 == (int)rec_len && c == 0 ? 0 : -1;
 }
 int p_file_remove(const char *path) { if (!nova_fs_ok()) return -1; return ((int (*)(const char *))(0x2da8a6u | 1))(path) == 0 ? 0 : -1; }   /* fs_remove (map/system-api.md 4.3) */
 int p_fopen(const char *path) { if (!nova_fs_ok()) return -1; if (g_stream_open) { fs_close(&g_stream); g_stream_open = 0; } if (fs_open(&g_stream, path, 2, 0)) return -1; g_stream_open = 1; return 0; }
@@ -136,16 +180,7 @@ int p_fseek(u32 off)
     long long r = ((long long (*)(fs_file *, int, long long, int))(0x317902u | 1))(&g_stream, 0, (long long)off, 0);
     return (u32)r == off && (u32)((unsigned long long)r >> 32) == 0 ? 0 : -1;
 }
-/* b25: size of the open stream (fs_seek to the end, whence 2, then back to 0); -1 = unknown */
-int p_fsize(void)
-{
-    if (!g_stream_open) return -1;
-    long long (*sk)(fs_file *, int, long long, int) = (long long (*)(fs_file *, int, long long, int))(0x317902u | 1);
-    long long r = sk(&g_stream, 0, 0, 2);
-    if ((u32)((unsigned long long)r >> 32) != 0 || (u32)r >= 0x80000000u) return -1;
-    if (p_fseek(0)) return -1;
-    return (int)(u32)r;
-}
+int p_fsize(void) { return g_stream_open ? fs_size(&g_stream) : -1; }
 /* firmware variable pool 3 (map/system-api.md 2.2; owner: postboot2's movie/playback engine, 0x48400 bytes, about
  * 0x47d50 free in live view): ref_mpl 0x33c68 {wtskid, fmplsz, fblksz}, pget_mpl 0x2ea1c (never blocks), rel_mpl
  * 0x2f244. NOVA leases only while its menu is open, never while recording, and only if 128 KiB stay free after it. */
@@ -188,20 +223,28 @@ extern void key_tramp(void);
 static volatile u32 q_keys[QN]; static volatile u32 q_head, q_tail;
 static void q_push(u32 k) { if (q_head - q_tail < QN) { q_keys[q_head % QN] = k; q_head++; } }
 static u32 prev_raw, hold_scans, replay_bits, replay_scans, wait_release, rep_scans, combo_fired;
+static u32 hold_key, hold_cmd;                        /* the key that started the current hold, and what it opens */
 static volatile u32 inject_mask;
 static volatile u32 bd_bits, bd_scans;                /* a short key press for the camera while NOVA is open */
 volatile u32 nova_block_flip;
 void p_key_inject(u32 m) { inject_mask = m; }
-static const u32 COMBO_KEY[3] = { K_MENU, K_DISP, K_FN1 };
+#define OP_NOVA 0x80000000u            /* the queue opcodes: open NOVA, the film shelf, Live LUT, or NOVA's own menu (S9) */
+#define OP_FILM 0x80000002u
+#define OP_LUT  0x80000003u
+#define OP_NOVA_CLASSIC 0x80000001u
+static const u32 COMBO_KEY[4] = { 0, K_MENU, K_DISP, K_FN1 };   /* index: 0 off, 1 hold MENU, 2 hold DISP, 3 hold Fn1 */
+static u32 combo_key(int v) { return v > 0 && v < 4 ? COMBO_KEY[v] : 0; }
 #define HOLD_SCANS 55                      /* about 0.55 s */
 void key_after(u32 *ks)
 {
     u32 raw = ks[0]; S.scans++; S.raw_keys = raw; S.keys_seen |= raw;
     if (nova_boot.stage < NB_RUNNING || nova_boot.stage >= NB_SKIPPED) return;   /* slim: not up yet (or skipped): stay out of the way */
-    if (++S.heartbeat > 150) { S.open = 0; wait_release = 0; hold_scans = 0; replay_scans = 0; nova_block_flip = 0; inject_mask = 0;   /* our task is not running: stay out of the way */
+    if (++S.heartbeat > 150) { S.open = 0; wait_release = 0; hold_scans = 0; replay_scans = 0; hold_key = 0; combo_fired = 0; nova_block_flip = 0; inject_mask = 0;   /* our task is not running: stay out of the way */
         disp_task_dead(); hud_suspend(1); return; }                                        /* night 4: the GUI task gives the screen back at its next swap; the HUD erases our pixels */
     g9_fnx_key_filter(ks, g9_fn_hold_mask); raw = ks[0];   /* G9P: map/g9-ports.md §0.1 (operation lock, key pulses, hold release) */
-    u32 ck = COMBO_KEY[cfg.open_combo > 2 ? 0 : cfg.open_combo];
+    /* three shortcuts, one camera key each (Interface > Open NOVA / Film / LUT with; the settings refuse a double booking) */
+    u32 ck = combo_key(cfg.open_nova + 1), ckf = combo_key(cfg.open_film), ckl = combo_key(cfg.open_lut);   /* open_nova: 0..2 = MENU/DISP/Fn1 */
+    int menu_used = ck == K_MENU || ckf == K_MENU || ckl == K_MENU;   /* is MENU one of the shortcut keys? */
     if (S.open) {
         u32 pressed = raw & ~prev_raw;
         if (pressed) { q_push(pressed); rep_scans = 0; }
@@ -211,7 +254,7 @@ void key_after(u32 *ks)
           if (d) q_push(menu_compact() ? (d > 0 ? K_RIGHT : K_LEFT) : (d > 0 ? K_DOWN : K_UP));   /* peek: the dial changes the value (Synchro Scan etc.) */
           *(volatile i16 *)((u8 *)ks + 0x26) = 0; *(volatile i16 *)((u8 *)ks + 0x2a) = 0; }
         prev_raw = raw; ks[0] = 0; ks[1] = 0;                           /* the camera sees no buttons while the menu is open */
-        replay_scans = 0; hold_scans = 0; combo_fired = 0;              /* natm2: a replay still pending from before NOVA opened is stale: it must
+        replay_scans = 0; hold_scans = 0; combo_fired = 0; hold_key = 0;   /* natm2: a replay still pending from before NOVA opened is stale: it must
                                                                            never reach the camera later (it confirmed the next S9 hand-over screen) */
         if (bd_scans) { bd_scans--; ks[0] = bd_bits; ks[1] = bd_bits; }   /* except the ones NOVA presses itself (camera menu as backdrop) */
         wait_release = 1; return;
@@ -221,22 +264,27 @@ void key_after(u32 *ks)
      * logic below used to hide MENU/SET while held and replay it for 8 scans after release; the rest of that replay survived
      * the return to the S9 menu (the S.open path never counted it down) and was injected into the NEXT firmware screen
      * ~100-160 ms after it opened, confirming it (map/natmenu-fix.md §8). */
-    if (s9_native_active()) { hold_scans = 0; combo_fired = 0; replay_scans = 0; if (inject_mask) { ks[0] |= inject_mask; ks[1] |= inject_mask; } prev_raw = raw; return; }
+    if (s9_native_active()) { hold_scans = 0; combo_fired = 0; hold_key = 0; replay_scans = 0; if (inject_mask) { ks[0] |= inject_mask; ks[1] |= inject_mask; } prev_raw = raw; return; }
     /* S9: with the S9 menu on, a press of MENU on the recording screen (app 1; playback app id not mapped yet) opens NOVA's S9 menu instead of the
      * camera's (the firmware never sees the press); not during a hand-over to a firmware screen (MENU/SET is its SET) */
     /* build 3: when the open combo is "Hold MENU", MENU is decided on release instead: short = S9 menu, held = NOVA's own
      * (M-Film) menu as before (0x80000001); with another combo key a MENU press opens the S9 menu at once */
-    if (s9_enabled && ck != K_MENU && !s9_native_active() && (raw & ~prev_raw & K_MENU)) { int app = st_ui_app();
-        if (app == 1) { S.open = 1; q_push(0x80000000u); wait_release = 1; prev_raw = raw; ks[0] = 0; ks[1] = 0; return; } }
-    /* hold the combo key to open; a short press is replayed to the camera afterwards */
-    if (raw & ck) {
-        if (!combo_fired) { hold_scans++; ks[0] &= ~ck; ks[1] &= ~ck;
-            if (hold_scans >= HOLD_SCANS) { combo_fired = 1; hold_scans = 0; S.open = 1; q_push(s9_enabled && ck == K_MENU ? 0x80000001u : 0x80000000u); wait_release = 1; ks[0] = 0; ks[1] = 0; } }   /* S9: held MENU = NOVA's own menu */
-        else { ks[0] &= ~ck; ks[1] &= ~ck; }
-    } else {
-        if (hold_scans && !combo_fired && s9_enabled && ck == K_MENU && !s9_native_active() && st_ui_app() == 1) { hold_scans = 0; S.open = 1; q_push(0x80000000u); prev_raw = raw; return; }   /* S9: short MENU on the recording screen = S9 menu */
-        if (hold_scans && !combo_fired) { replay_bits = ck; replay_scans = 8; }
-        hold_scans = 0; combo_fired = 0;
+    if (s9_enabled && !menu_used && !s9_native_active() && (raw & ~prev_raw & K_MENU)) { int app = st_ui_app();
+        if (app == 1) { S.open = 1; q_push(OP_NOVA); wait_release = 1; prev_raw = raw; ks[0] = 0; ks[1] = 0; return; } }
+    /* hold a shortcut key to open; a short press is replayed to the camera afterwards */
+    { u32 hk = 0;                                          /* the key held now, locked to the one that started the hold */
+      if (ck && (raw & ck)) hk = ck; else if (ckf && (raw & ckf)) hk = ckf; else if (ckl && (raw & ckl)) hk = ckl;
+      if (hk && !combo_fired) { if (!hold_key) { hold_key = hk; hold_cmd = hk == ckf ? OP_FILM : hk == ckl ? OP_LUT : OP_NOVA; } hk = hold_key; }
+      if (hk) {
+        if (!combo_fired) { hold_scans++; ks[0] &= ~hk; ks[1] &= ~hk;
+            if (hold_scans >= HOLD_SCANS) { combo_fired = 1; hold_scans = 0; S.open = 1;
+                q_push(s9_enabled && hold_cmd == OP_NOVA && hold_key == K_MENU ? OP_NOVA_CLASSIC : hold_cmd); wait_release = 1; ks[0] = 0; ks[1] = 0; } }   /* S9: held MENU = NOVA's own menu */
+        else { ks[0] &= ~hk; ks[1] &= ~hk; }
+      } else {
+        if (hold_scans && !combo_fired && s9_enabled && hold_key == K_MENU && !s9_native_active() && st_ui_app() == 1) { hold_scans = 0; hold_key = 0; S.open = 1; q_push(OP_NOVA); prev_raw = raw; return; }   /* S9: short MENU on the recording screen = S9 menu */
+        if (hold_scans && !combo_fired) { replay_bits = hold_key; replay_scans = 8; }
+        hold_scans = 0; combo_fired = 0; hold_key = 0;
+      }
     }
     if (replay_scans) { replay_scans--; ks[0] |= replay_bits; ks[1] |= replay_bits; }
     if (inject_mask) { ks[0] |= inject_mask; ks[1] |= inject_mask; }      /* intervalometer and friends */
@@ -434,7 +482,7 @@ static int boot_marker(void)               /* 1 = the previous start did not rea
     if (b[0] == 's' && b[1] == 'k' && b[2] == 'i' && b[3] == 'p') return 2;
     return n >= 8 && b[0] == 's' && b[1] == 't' && b[2] == 'a' && b[3] == 'r' && b[4] == 't' && b[5] == 'i' && b[6] == 'n' && b[7] == 'g';
 }
-static void boot_mark(const char *w) { int n = 0; while (w[n]) n++; p_file_write(RUN_PATH, w, (u32)n); }
+static void boot_mark(const char *w) { char b[16]; int i = 0; while (w[i] && i < 16) { b[i] = w[i]; i++; } for (; i < 16; i++) b[i] = 0; p_file_update(RUN_PATH, b, 16, 0, 32); }
 static int fw_ready(void)
 {
     if (st_ui_app() != 1 || p_peek32(0x03c5b1f4) != 0x18) return 0;
@@ -485,7 +533,7 @@ static void nova_task(u32 exinf)
         } else {
             if (first) boot_mark("starting\n");
             nova_bringup(first);                                        /* 3. */
-            if (mk == 2) feat_note(tr("NOVA skipped the last start: the one before did not finish"), 9000);
+            if (mk == 2) feat_note(tr("NOVA skipped the last start: settings were not read then, now loaded"), 9000);
         }
     }
     if (!nova_running()) { for (;;) { S.loops++; S.heartbeat = 0; mailbox_service(); boot_led_tick(sys_ticks()); dly_tsk(50); } }   /* skipped / safe start: PC mailbox only */
@@ -505,6 +553,8 @@ static void nova_task(u32 exinf)
             u32 k = q_keys[q_tail % QN]; q_tail++;
             if (k == 0x80000000u) { menu_open(); dirty = 1; continue; }
             if (k == 0x80000001u) { menu_open_classic(); dirty = 1; continue; }   /* S9: held MENU while the S9 style is on */
+            if (k == 0x80000002u) { menu_open_at(1); dirty = 1; continue; }       /* Interface > Open Film with */
+            if (k == 0x80000003u) { menu_open_at(2); dirty = 1; continue; }       /* Interface > Open LUT with */
             if (k & 0x40000000u) { menu_touch((int)((k >> 12) & 0xfff), (int)(k & 0xfff), (int)((k >> 24) & 3)); dirty = 1; continue; }
             menu_key(k, S.raw_keys); dirty = 1;
         }

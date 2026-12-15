@@ -24,7 +24,16 @@
   <a href="developer/DEVELOPERS.md"><b>For tinkerers</b></a>
 </p>
 
+<p align="center">
+  <b>English</b> · <a href="README.zh-CN.md">简体中文</a>
+</p>
+
 ---
+
+> [!WARNING]
+> **Upgrade only — install the original NOVA first.** Use the **original NOVA installer** to install NOVA on the
+> camera, then upgrade to this build by **replacing the files on the card** with the ones from this release.
+> **This build has not been tested on a camera running firmware 1.2 — install it at your own risk!!!**
 
 **NOVA is a free add-on for the Panasonic Lumix DMC-GX80** (also sold as GX85 and GX7 Mark II). It lives on your SD
 card: when the card is in the camera, NOVA starts together with the camera and adds new menus, film simulations,
@@ -59,6 +68,32 @@ into the camera's own memory.
 
 More screens: [docs/features.md](docs/features.md) and [docs/images/screens](docs/images/screens).
 
+## What's new in this build
+
+Four changes that make it quicker to find a look you like:
+
+- **Favourites for films and LUTs** – star a film or a LUT with **Fn1**, or with the **Fav** button on the film detail
+  page and under the LUT colour chart. Starred films get a **FAV** tab next to *Colour, Slide, B&W, Cine…*; starred
+  LUTs get a **FAVOURITES** group above *Built-in* and *On the card*, each row marked with an amber bar. Your own LUTs
+  on the card are remembered **by name**, so re-ordering or replacing files does not lose them.
+- **Open Film or Live LUT with one key** – *Interface > Open Film with* and *Open LUT with* (**Hold MENU / Hold DISP. /
+  Hold Fn1**, off by default) land straight on the film shelf or the Live LUT screen; a short press keeps the key's
+  normal camera function. A key does one job only: give it to *Open NOVA with* and the other two entries that used it
+  are set back to *Off*, with a message.
+- **The film card on the home screen no longer crosses its frame** – the hint line under the film picture is clipped
+  to the card.
+- **Live LUT scrolling is smooth again** – a long LUT list no longer twitches up and down, or refuses to move, after a
+  big jump or a fast flick to the end.
+
+<p>
+  <img src="docs/images/screens/film-favourites.png" alt="Film shelf, FAV tab with three favourite films" width="49%">
+  <img src="docs/images/screens/lut-favourites.png" alt="Live LUT list with the FAVOURITES group and the Favourite button" width="49%">
+</p>
+<p>
+  <img src="docs/images/screens/interface-open-with.png" alt="Interface: Open NOVA with, Open Film with and Open LUT with" width="49%">
+  <img src="docs/images/screens/home-film-card.png" alt="Home screen with a loaded film on its card" width="49%">
+</p>
+
 ## What you get
 
 > Items marked **(experimental)** are new and have not been fully tested on a camera yet.
@@ -71,10 +106,14 @@ More screens: [docs/features.md](docs/features.md) and [docs/images/screens](doc
 - **Film WB** – applies each film's characteristic white-balance shift (for example warm golden tones on Gold 200 or
   cool tungsten balance on CineStill 800T) before the LUT so Auto WB does not wash it out, with manual **WB warmth**
   and **WB tint** sliders.
+- **Favourites** – star a film with **Fn1** or the **Fav** button (shelf, detail page or FAV tab) and it sits on a
+  **FAV** shelf in front of *Colour, Slide, B&W, Cine…*, one press away.
 - **Film grain for photos** – *Film default / Off / Low / Standard / High*, with a **fine film grain** or
   the camera's own "Rough" grain. JPEG only, RAW stays untouched.
 - **Real-Time LUTs** (called *Live LUT* in the menu) – like the LUTs on newer Lumix cameras: 300+ built-in LUTs and
   **your own `.cube` files** from the card, with a base (camera style or V-Log L), opacity and a live preview.
+- **LUT favourites** – a **FAVOURITES** group above the list, filled from a row, the **Favourite** button under the
+  colour chart or **Fn1**; card LUTs are remembered by name.
 - **V-Log L** – the real V-Log L curve, plus *V-Log L (709 colour)*, with the matching LUT loaded automatically.
 - **Cinelike D and Cinelike V** – the camera's hidden picture styles, added to its own Photo Style menu.
 - **L.Monochrome D** – Panasonic's L.Monochrome D black-and-white curve.
@@ -107,6 +146,8 @@ More screens: [docs/features.md](docs/features.md) and [docs/images/screens](doc
 
 - **NOVA's own touch menu** – large tiles, big buttons, drag to scroll, swipe from the left edge to go back,
   *Peek* (DISP.) to see the picture while you adjust.
+- **One-key shortcuts** – *Open NOVA with*, *Open Film with* and *Open LUT with* put NOVA, the film shelf or the Live
+  LUT screen on a held MENU, DISP. or Fn1; a short press keeps the key's camera function.
 - **Lumix S9-style menu** – one modern menu for all 145 camera settings and NOVA, with **My Menu**.
 - **Camera menu theme** – gives the camera's own menus the look of recent Lumix cameras.
 - **Languages** – English built in; Italian, German, French and Spanish complete; Finnish, Polish, Russian,
@@ -190,7 +231,7 @@ The full user guide: **[docs/using-nova.md](docs/using-nova.md)**.
 ## Updating
 
 Download the new release and **drag its files onto the SD card**, replacing the old ones. That's all: your settings
-(`NOVA.CFG`) and your own LUTs (`LUTS` folder) are not part of the release, so they stay. You never need the
+(`NOVA.SAV`; old `NOVA.CFG` / `NOVA.NEW` are read once when upgrading) and your own LUTs (`LUTS` folder) are not part of the release, so they stay. You never need the
 installer again for updates. Details: [docs/using-nova.md#updating](docs/using-nova.md#updating).
 
 ## Download

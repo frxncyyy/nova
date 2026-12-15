@@ -86,7 +86,7 @@ def misc(k): return s32(call(SYM['s9_test_misc'], k))
 B = 0x30070200
 def value_text(): call(SYM['s9_test_value'], B); return E.cstr(B)
 w32(SYM['s9_enabled'], 1)
-print('open combo', s32(u32(SYM['cfg'] + 4 * E.CFG.index('open_combo'))), '(0 = hold MENU)')
+print('open combo', s32(u32(SYM['cfg'] + 4 * E.CFG.index('open_nova'))), '(1 = hold MENU)')
 scan(0, 20)
 # ---- open the S9 menu with a short MENU, go to Language (Setup, a firmware list screen = app 29)
 scan(K['MENU'], 8); scan(0, 30)

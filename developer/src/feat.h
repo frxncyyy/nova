@@ -15,7 +15,7 @@ typedef struct {
     int cm_h0, cm_h1, cm_h2, cm_h3, cm_h4, cm_h5, cm_h6, cm_h7;      /* colour mixer: hue shift per band */
     int rec_limit_off, open_gate;                                    /* video */
     int guides, guide_color, guide_dim, safe;                        /* overlays */
-    int theme, opacity, open_combo;                                  /* interface */
+    int theme, opacity, open_nova, open_film, open_lut;              /* interface: which camera key opens NOVA / the film shelf / Live LUT (open_nova 0..2 = MENU/DISP/Fn1, always a key; open_film/open_lut 0 off, 1..3 = the key; no key twice) */
     int film_var, grain, texture, lmonod;                            /* build 2: film variant, stills grain (0 film default, 1 off, 2..4 low..high), video texture, L.Mono D */
     int c24, sscan, sscan_hz, ecm;                                   /* 4K 24p mode, Synchro Scan on + frequency (Hz x 100), EC in M */
     int grain_type;                                                  /* G9G: stills grain type, 0 Lumix, 1 Rough */
@@ -76,6 +76,10 @@ extern char nova_scratch[NOVA_SCRATCH];
 extern int n_user_looks;
 const look *look_get(int idx1);              /* 1-based: built-in library first, then looks read from the card */
 int  look_count(void);
+/* film shelf: favourites, a bitmap by look id (built-in films only), stored in NOVA.CFG as "fav.<word>=<bits>" */
+int  feat_film_fav(int lk); void feat_film_fav_set(int lk, int on); int feat_film_fav_count(void);
+/* Live LUT: favourites, a bitmap by LUT index (built-in LUTs only), stored in NOVA.CFG as "lfav.<word>=<bits>" */
+int  feat_lut_fav(int i); int feat_lut_fav_set(int i, int on); int feat_lut_fav_count(void);
 int  look_curve_y(int look, int x14);
 int  tone_active(void); int mixer_active(void);
 extern u32 nova_raw_keys(void);       /* output 0..16384 of the selected look for input 0..16384 (for the preview) */

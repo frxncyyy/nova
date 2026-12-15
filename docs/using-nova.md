@@ -38,7 +38,7 @@ same way.
    NOVA-MANIFEST.json  list of files and checksums
    README.txt          short instructions
    LUTS\               your own LUTs (optional, you create this folder)
-   NOVA.CFG            your settings (NOVA creates it)
+   NOVA.SAV            your settings (NOVA creates it; old NOVA.CFG/NOVA.NEW are read once when upgrading)
    ```
 
 3. Eject the card safely, put it in the camera and switch on.
@@ -58,7 +58,7 @@ python nova_card.py install NOVA-1.0.0.zip /media/you/LUMIX (Linux)
 | Command | What it does |
 |---|---|
 | `verify <zip>` | checks every file in the archive |
-| `install <zip> <card>` | checks, backs up to `NOVA-backup/<date-time>/`, copies, reads back. Never touches `NOVA.CFG` or `LUTS` |
+| `install <zip> <card>` | checks, backs up to `NOVA-backup/<date-time>/`, copies, reads back. Never touches `NOVA.SAV`, an old `NOVA.CFG` or `LUTS` |
 | `status <card>` | shows the installed version and whether every file is intact |
 | `remove <card>` | moves NOVA's files to `NOVA-removed/<date-time>/`; photos, videos and `LUTS` stay (`--keep-settings` keeps `NOVA.CFG`) |
 
@@ -81,6 +81,8 @@ first. `--dry-run` shows what would happen; `--force` skips the card check.
 | You want to… | Do this |
 |---|---|
 | open **NOVA's menu** | **hold MENU/SET** (or DISP. / Fn1: *Interface > Open NOVA with*) |
+| open the **film shelf** directly | **hold** the key set in *Interface > Open Film with* |
+| open **Live LUT** directly | **hold** the key set in *Interface > Open LUT with* |
 | open the **S9-style menu** | short **MENU/SET** press, when *Interface > Menu style* = *Lumix S9* |
 | open the **camera's normal menu** | short **MENU/SET** press, when *Menu style* = *NOVA* (the default) |
 | peek at the picture while adjusting | **DISP.** inside NOVA's menu |
@@ -107,6 +109,18 @@ first. `--dry-run` shows what would happen; `--force` skips the card check.
 | **Tools** | NOVA settings, reset, USB webcam, save / check camera settings |
 | **About** | NOVA version, firmware, shutter count |
 
+### Favourites
+
+Keep the films and LUTs you use most at the top:
+
+- **Films** – press **Fn1** on the shelf or on the detail page, or the **Fav** button on the detail page. The film
+  appears on the **FAV** tab in front of *Colour, Slide, B&W, Cine…*; with nothing loaded yet, NOVA opens that tab
+  first.
+- **LUTs** – press **Fn1** on a row, or the **Favourite** button under the colour chart. The LUT appears in the
+  **FAVOURITES** group at the top of the list, and stays in its own group as well.
+
+Press the same key or button again to remove it.
+
 ### The S9-style menu
 
 Switch it on in *Interface > Menu style > Lumix S9*. Then a short MENU press opens one menu for **all camera
@@ -120,18 +134,25 @@ camera's own screen (for example Photo Style) open that screen and come back to 
 
 ## Settings
 
-NOVA **saves your settings automatically** to `NOVA.CFG` on the card, a couple of seconds after a change, once the
-menu is closed. You never need to save by hand.
+NOVA **saves your settings automatically** to `NOVA.SAV` on the card, a couple of seconds after a change, once the
+menu is closed. You never need to save by hand. `NOVA.SAV` is one fixed-size file with two complete copies inside;
+each save overwrites the older copy in place, so the file is never deleted or resized.
 
-- **Keep settings when updating:** do nothing; releases never contain `NOVA.CFG`.
-- **Same settings on another card:** copy `NOVA.CFG` over.
-- **Reset everything:** *Tools > Reset NOVA settings* (it asks first), or delete `NOVA.CFG` on the computer.
-- Files named `NOVA.RUN`, `NOVA.NEW` and `NOVACS01.BIN`, `NOVACS02.BIN`, … also belong to NOVA. Leave them.
+- **Keep settings when updating:** do nothing; releases never contain `NOVA.SAV`.
+- **Same settings on another card:** copy `NOVA.SAV` over.
+- **Reset everything:** *Tools > Reset NOVA settings* (it asks first), or delete `NOVA.SAV` on the computer.
+- Files named `NOVA.RUN` and `NOVACS01.BIN`, `NOVACS02.BIN`, … also belong to NOVA. Leave them.
+- From an older NOVA there may still be `NOVA.CFG` and `NOVA.NEW`: NOVA reads them once when `NOVA.SAV` does not
+  exist yet and creates `NOVA.SAV` on the next save. They are then ignored and can be deleted.
 
 Video modes (open gate, 4K 24p, hidden quality, 4K bitrate) are re-applied at start-up only if the camera is set up
 for them; otherwise they stay off and NOVA shows a note.
 
 ## Updating
+
+> [!WARNING]
+> **This build is an upgrade only.** Install NOVA with the **original installer** first, then replace the files on the
+> card with this release. **It has not been tested on a camera running firmware 1.2 — install it at your own risk!!!**
 
 1. Download the new `NOVA-<version>.zip`.
 2. **Drag its files onto the SD card** and let the computer replace the old ones (or run

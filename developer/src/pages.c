@@ -7,7 +7,7 @@
 #include "i18n.h"
 #define N(a) (int)(sizeof(a) / sizeof(a[0]))
 #ifndef NOVA_VERSION
-#define NOVA_VERSION "slim 1"
+#define NOVA_VERSION "v1.0.4"
 #endif
 static void look_changed(item *it) { (void)it; feat_apply_look(); }
 static void limit_changed(item *it) { (void)it; feat_apply_rec_limit(); menu_toast(feat_status(), 1800); }
@@ -214,7 +214,8 @@ static item it_focus[] = {
 static void camui_changed(item *it) { (void)it; feat_apply_camui(); menu_toast(feat_status(), 2000); }
 static const char *const CAMACC[] = {"Stock", "S9 colours", "+ flat images", "+ black background", "+ typeface", "Full S9 (rows)"};
 static const char *const THEMES[] = {"Lumix yellow", "Leica red", "Teal", "Mono"};
-static const char *const COMBO[] = {"Hold MENU", "Hold DISP.", "Hold Fn1"};
+static const char *const COMBO[] = {"Off", "Hold MENU", "Hold DISP.", "Hold Fn1"};   /* index 0 = no key, 1..3 = the camera key held */
+static const char *const COMBO_N[] = {"Hold MENU", "Hold DISP.", "Hold Fn1"};         /* NOVA needs a way in, so it has no "Off" */
 static const char *const SPLASH[] = {"Off", "LED", "Screen", "LED + Screen"};   /* phase 3: cfg.splash */
 static const char *const MSTYLE[] = {"NOVA", "Lumix S9"};               /* S9: */
 static void s9_style_changed(item *it) { (void)it; menu_close(); menu_open(); }   /* S9: reopen in the chosen style */
@@ -231,7 +232,9 @@ static item it_disp[] = {
  {"S9 selection colour", IT_CHOICE, 0, IC_PALETTE, &s9_bar, S9BAR, N(S9BAR), 0,0,0,0, 0, 0, "Yellow as in the S9 manual art (default) or the amber of the real S9 screen", 0},   /* S9 (build 3) */
 #endif
  {"Accent colour", IT_CHOICE, 0, IC_PALETTE, &cfg.theme, THEMES, N(THEMES), 0,0,0,0, theme_changed, 0, 0, 0},
- {"Open NOVA with", IT_CHOICE, 0, IC_SETTINGS, &cfg.open_combo, COMBO, N(COMBO), 0,0,0,0, 0, 0, "A short press keeps its normal camera function", 0},
+ {"Open NOVA with", IT_CHOICE, 0, IC_SETTINGS, &cfg.open_nova, COMBO_N, N(COMBO_N), 0,0,0,0, 0, 0, "A short press keeps its normal camera function", 0},
+ {"Open Film with", IT_CHOICE, 0, IC_CAMERA_ROLL, &cfg.open_film, COMBO, N(COMBO), 0,0,0,0, 0, 0, "Hold the key to land on the film shelf instead of the home screen; a short press keeps its camera function. A key already given to another entry here cannot be chosen twice", 0},
+ {"Open LUT with", IT_CHOICE, 0, IC_PALETTE, &cfg.open_lut, COMBO, N(COMBO), 0,0,0,0, 0, 0, "Hold the key to land on the Live LUT screen instead of the home screen; a short press keeps its camera function", 0},
  {"Status chip in live view", IT_TOGGLE, 0, IC_VISIBILITY, &cfg.hud, 0,0, 0,0,0,0, 0, 0, "Shows the active look while shooting", 0},
  {"Start-up indicator", IT_CHOICE, 0, IC_AUTO_AWESOME, &cfg.splash, SPLASH, N(SPLASH), 0,0,0,0, 0, 0, "Shows that NOVA is starting and when it is ready, then disappears by itself: a chip on the screen and / or the camera's lamp", 0},
  {"Touch control", IT_TOGGLE, 0, IC_TOUCH_APP, &menu_touch_on, 0,0, 0,0,0,0, 0, 0, "On by default: tap any row, drag to scroll, swipe from the left edge to go back. Off: NOVA's menus ignore taps (the panel still never reaches the camera while a menu is open)", 0},
@@ -252,7 +255,7 @@ static item it_tools[] = {
 #ifdef NOVA_TEST
  {"Screenshot", IT_ACTION, FL_EXP, IC_SCREENSHOT_MONITOR, 0, 0,0, 0,0,0,0, act_shot, 0, "Save the screen overlay to the card as a BMP", 0},
 #endif
- {"NOVA settings", IT_INFO, FL_LIVE, IC_SAVE, 0, 0,0, 0,0,0,0, 0, 0, "Saved automatically to NOVA.CFG on the card (shortly after a change, once the menu is closed) and read at start-up", inf_cfg},
+ {"NOVA settings", IT_INFO, FL_LIVE, IC_SAVE, 0, 0,0, 0,0,0,0, 0, 0, "Saved automatically to two copies on the card (after a change, once the menu is closed), read at start-up", inf_cfg},
  {"Reset NOVA settings", IT_ACTION, FL_DANGER, IC_RESTART_ALT, 0, 0,0, 0,0,0,0, act_reset, 0, "Every NOVA setting back to its default and switched off; deletes NOVA.CFG", 0},
  {"USB webcam", IT_TOGGLE, FL_EXP, IC_USB, &ucam_ui_on, 0,0, 0,0,0,0, act_webcam, 0, "Streams the camera picture over USB to the GX80 Webcam app on the PC", 0},
  {"Webcam: camera HUD (experimental)", IT_TOGGLE, FL_EXP, IC_USB, &ucam_hud_on, 0,0, 0,0,0,0, 0, 0, "Adds the camera's HDMI on-screen info to the webcam picture. Experimental: may stop the stream after some seconds. Without HUD is the stable mode", 0},

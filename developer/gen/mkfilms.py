@@ -27,7 +27,7 @@ import looks_lib as LL
 
 GRAY, METAL, AMBER, RED, ORANGE, CRIMSON, GREEN, VIOLET, BLUE, LEADER = range(10)
 BAND, CAP, STRIPES = range(3)
-SHELVES = ['RECENT', 'COLOUR', 'SLIDE', 'B&W', 'CINE', 'LUMIX', 'CREATIVE', 'CARD']
+SHELVES = ['FAV', 'COLOUR', 'SLIDE', 'B&W', 'CINE', 'LUMIX', 'CREATIVE', 'CARD']
 SH = {n: i for i, n in enumerate(SHELVES)}
 W, K = (GRAY, 238), (GRAY, 22); YEL, KRED = (AMBER, 190), (RED, 150)
 
@@ -406,7 +406,7 @@ typedef struct {
     unsigned char ink[5][2];          /* bg, band, accent, text, number: (ramp, level) on the M-Film ramps */
     const char *top, *word, *num, *sub;
 } filmspec;
-enum { SH_RECENT, SH_COLOUR, SH_SLIDE, SH_BW, SH_CINE, SH_LUMIX, SH_CREATIVE, SH_CARD, SH_COUNT };
+enum { SH_FAV, SH_COLOUR, SH_SLIDE, SH_BW, SH_CINE, SH_LUMIX, SH_CREATIVE, SH_CARD, SH_COUNT };
 enum { LS_BAND, LS_CAP, LS_STRIPES };
 enum { R_GRAY, R_METAL, R_AMBER, R_RED, R_ORANGE, R_CRIMSON, R_GREEN, R_VIOLET, R_BLUE, R_LEADER, R_COUNT };
 extern const filmspec filmdb[]; extern const int n_filmdb; extern const char *const shelf_names[];

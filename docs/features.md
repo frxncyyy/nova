@@ -1,9 +1,13 @@
 # NOVA features in detail
 
-[Home](../README.md) · [First-time installation](installation-first-time.md) · [Using NOVA](using-nova.md) · **Features** · [Webcam](webcam.md) · [Languages](languages.md) · [Troubleshooting](troubleshooting.md)
+[Home](../README.md) · [First-time installation](installation-first-time.md) · [Using NOVA](using-nova.md) · **Features** · [Webcam](webcam.md) · [Languages](languages.md) · [Troubleshooting](troubleshooting.md) · [简体中文](zh/features.md)
 
 All screenshots come from NOVA's PC simulator, which runs the same menu code as the camera. All features listed below
 have been tested on my **Lumix GX80 (region EG)** running firmware **1.2 and 1.3**.
+
+> [!WARNING]
+> **This build is an upgrade.** Install NOVA with the **original installer** first, then replace the files on the card
+> with this release. **It has not been tested on a camera running firmware 1.2 — install it at your own risk!!!**
 
 ---
 
@@ -13,6 +17,7 @@ have been tested on my **Lumix GX80 (region EG)** running firmware **1.2 and 1.3
 - [Real-Time LUTs](#real-time-luts) · [V-Log L, Cinelike, L.Monochrome D](#v-log-l-cinelike-and-lmonochrome-d)
 - [Video](#video) · [Overlays](#overlays) · [Exposure and focus](#exposure-and-focus)
 - [NOVA's touch menu](#novas-touch-menu) · [S9-style menu](#lumix-s9-style-menu) · [Interface](#interface) · [Tools](#tools)
+- [Fixes in this build](#fixes-in-this-build)
 
 ---
 
@@ -38,6 +43,15 @@ characteristic white-balance shift before the LUT so Auto WB does not wash out w
 </p>
 
 A few stocks have no freely licensed source; they are NOVA's own recipes and are labelled **"recipe"** on the shelf.
+
+**Favourites.** Star a film with **Fn1** on the shelf or on its detail page, or with the **Fav** button on the detail
+page — it appears under **FAV**, the first tab of the shelf, ready in one press. Fn1 again removes it; the **Fav**
+button turns from an outline to a solid amber. Strength, other scans and Film WB work the same from a favourite.
+
+<p>
+  <img src="images/screens/film-favourites.png" alt="Film shelf, FAV tab with favourites" width="49%">
+  <img src="images/screens/film-detail-fav.png" alt="Film detail page with the Fav button on" width="49%">
+</p>
 
 ## Grain and texture
 
@@ -78,6 +92,17 @@ Like the Real-Time LUTs of newer Lumix cameras (called **Live LUT** in NOVA's me
 3. Open *Live LUT* – your files are listed under **On the card**.
 
 NOVA never changes or deletes files in this folder.
+
+**Favourites.** Save a LUT with **Fn1** on its row, with the **Favourite** button under the colour chart, or by tapping
+that button: it is added to a **FAVOURITES** group at the top of the list (with a count), keeps its place in *Built-in*
+or *On the card*, and gets a small amber bar next to its name. Your own LUTs from the card are remembered **by name**
+(up to 16), so re-ordering the `LUTS` folder or changing to another card does not lose them; a name that is not on the
+current card is simply not counted. Press Fn1 or the button again to remove it — the list stays where it is and does not
+jump to the FAVOURITES group.
+
+<p>
+  <img src="images/screens/lut-favourites.png" alt="Live LUT with the FAVOURITES group and the Favourite button" width="49%">
+</p>
 
 ## V-Log L, Cinelike and L.Monochrome D
 
@@ -186,19 +211,24 @@ row.
 - **Language** – *Auto* follows the camera's language. See [Languages](languages.md).
 - **Menu style** – NOVA or Lumix S9; **S9 menu guide line**; **S9 selection colour** (yellow or amber).
 - **Accent colour** – Lumix yellow, Leica red, Teal, Mono.
-- **Open NOVA with** – hold MENU, DISP. or Fn1 (a short press keeps its normal function).
+- **Open NOVA with** – hold MENU, DISP. or Fn1 to open NOVA's menu (a short press keeps its normal function). There is
+  no *Off* here: NOVA always has a key.
+- **Open Film with** / **Open LUT with** – **Hold MENU / Hold DISP. / Hold Fn1**, *Off* by default: the held key lands
+  on the film shelf or the Live LUT screen instead of the home screen, a short press keeps its camera function. One key
+  does one job — if *Open NOVA with* takes a key that Film or LUT already had, that entry is set back to *Off* and NOVA
+  tells you.
 - **Status chip in live view**, **Start-up indicator** (Off / LED / Screen / LED + Screen), **Touch control**.
 - **Camera menu theme** – restyles the camera's own menus like recent Lumix bodies, in five steps
   (colours, flat images, black background, typeface, S9 rows).
 
 <p>
-  <img src="images/screens/interface.png" alt="Interface page" width="49%">
+  <img src="images/screens/interface-open-with.png" alt="Interface page: Open NOVA with, Open Film with and Open LUT with" width="49%">
   <img src="images/screens/startup-ready.png" alt="NOVA ready chip in live view" width="49%">
 </p>
 
 ## Tools
 
-- **NOVA settings** – shows that settings are saved automatically (`NOVA.CFG`).
+- **NOVA settings** – shows that settings are saved automatically (`NOVA.SAV`).
 - **Reset NOVA settings** – everything back to default (asks first).
 - **USB webcam (1080p, 30 fps)** – streams crisp 1920×1080 MJPEG over the camera's USB cable (virtual HDMI path,
   no capture card needed) using the standalone **NOVA Webcam** app for Windows, macOS and Linux. Tested on my Lumix
@@ -211,3 +241,11 @@ row.
 <p>
   <img src="images/screens/tools.png" alt="Tools page" width="49%">
 </p>
+
+## Fixes in this build
+
+- **Film card on the home screen** – the hint line under the film picture used to cross the card's frame; it now stays
+  inside it, and the card's own buttons keep their place.
+- **Live LUT list** – with a long LUT list, a jump to the end (or a fast flick) made the list twitch up and down and
+  refuse to scroll. The scroll spring overflowed on big jumps and settled on a false resting point; it is clamped now,
+  so the list stops where you put it and can always be dragged again.

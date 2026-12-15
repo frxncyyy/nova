@@ -280,7 +280,7 @@ void g9p_remove_all(void)
 void g9p_defaults(void)
 {
     if (ae_on || night_on || fn_on_any) g9p_remove_all();
-    cfg.g9_night_lcdlv = 3; cfg.g9_night_evflv = 3; cfg.g9_night_luma = 1; cfg.g9_cs_slot = 1; cfg.g9_cs_auto = 1;
+    cfg.g9_night_lcdlv = 3; cfg.g9_night_evflv = 3; cfg.g9_night_luma = 1; cfg.g9_cs_slot = 1; cfg.g9_cs_auto = 0;   /* 1.0.2: off by default */
     cfg.g9_lock_cursor = 1; cfg.g9_lock_dial = 1;
 }
 void g9p_tick(u32 now, int menu_open)
