@@ -15,6 +15,9 @@ void ui_theme(u32 acc)
 void ui_init(void)
 {
     C_BG = ui_gray(11); C_PANEL = ui_gray(21); C_PANEL_HI = ui_gray(32); C_LINE = ui_gray(40); C_TEXT = ui_gray(240); C_TEXT2 = ui_gray(170); C_TEXT3 = ui_gray(112);
+#ifdef NOVA_LX100II
+    C_TEXT2 = ui_gray(200); C_TEXT3 = ui_gray(150);            /* legibility: lighter greys on this camera */
+#endif
     C_RED = can_ramp(R_RED, 150); C_CARD = ui_gray(15); C_ROW = ui_gray(27); C_SEP = ui_gray(22); C_KEY = ui_gray(90); C_DOTOFF = ui_gray(46);
     ui_theme(0);
 }

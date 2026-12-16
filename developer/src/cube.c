@@ -226,6 +226,10 @@ typedef struct { const char *path; u16 flags, max; u32 zero; void *cb; u32 user;
 int fs_get_volume(int drive, void **vol);
 int fs_find(void *vol, fs_find_spec *spec, int *h, void *array, int *found, u32 scan_limit, int *h2);
 int fs_find_close(int h, int h2);
+#elif defined NOVA_LX100II                       /* same routines, found by comparison: identical arguments, structure and entry */
+#define fs_get_volume ((int (*)(int, void **))(0x8411F524 | 1))
+#define fs_find ((int (*)(void *, fs_find_spec *, int *, void *, int *, u32, int *))(0x8411F0CC | 1))
+#define fs_find_close ((int (*)(int, int))(0x8411F246 | 1))
 #else
 static int (* const fs_get_volume)(int, void **) = (int (*)(int, void **))(0x2baf3au | 1);
 static int (* const fs_find)(void *, fs_find_spec *, int *, void *, int *, u32, int *) =
@@ -288,7 +292,7 @@ int cube_list(char names[][CUBE_NAME_LEN], int max, void *work, u32 work_len)
     if (max <= 0) return 0;
     int rv = fs_get_volume(0, &vol); cube_dbg[0] = rv;
     if (rv || !vol) return CUBE_E_FS;
-#ifndef CUBE_HOST
+#if !defined CUBE_HOST && !defined NOVA_LX100II
     cube_dbg[9] = ((int (*)(const char *))(0x2da914u | 1))("\\LUTS");   /* fs_is_dir */
 #endif
     for (int at = 0; at < 4 && n == 0; at++) {

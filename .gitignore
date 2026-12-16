@@ -1,6 +1,9 @@
 # build outputs
 developer/out/
 developer/host/sim
+developer/host/*.exe
+developer/lx100ii_loader/*.bin
+developer/lx100ii_loader/*.BIN
 developer/test/**/*.bin
 developer/test/**/*.elf
 developer/test/**/*.sym
