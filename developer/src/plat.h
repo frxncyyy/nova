@@ -3,6 +3,11 @@
 typedef unsigned int u32; typedef unsigned short u16; typedef unsigned char u8; typedef int i32; typedef short i16;
 #define SCR_W 720
 #define SCR_H 480
+#ifdef __arm__
+#define NOVA_DMB() __asm volatile("dmb ish" ::: "memory")
+#else
+#define NOVA_DMB() __sync_synchronize()   /* PC simulator */
+#endif
 void *p_memcpy(void *d, const void *s, u32 n);
 void *p_memset(void *d, int c, u32 n);
 u32   p_ticks(void);                         /* milliseconds */

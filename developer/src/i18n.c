@@ -45,6 +45,9 @@ const char *tr(const char *en)
 }
 /* glyph packs: FONTS[i] is the font whose letters pack i extends (identified by its glyph table: the F_SMALL-style aliases share it) */
 extern const font F_XS, F_SM, F_MD, F_MDB, F_LG, F_ROW, F_XL, F_S9L;
+#ifdef NOVA_NO_S9                                      /* font of the S9 menu, absent: do not link it (7 KB); its pack is still read and ignored */
+#define F_S9L F_XL
+#endif
 static const glyph *font_key(int i) { static const font *const F[I18N_NFONTS] = { &F_XS, &F_SM, &F_MD, &F_MDB, &F_LG, &F_ROW, &F_XL, &F_S9L }; return F[i]->g; }
 const glyph *i18n_glyph(const font *f, unsigned cp, const u8 **blob)
 {
@@ -63,8 +66,10 @@ const glyph *i18n_glyph(const font *f, unsigned cp, const u8 **blob)
 static const char LANG_PATH[] = "a:\\NOVALANG.BIN";
 #ifdef __arm__
 extern char _end[];
+#ifndef I18N_ARENA_END                                  /* other cameras: -D, with _end from the linker script */
 #define I18N_ARENA_END 0x0090a800u   /* b25: up to the warm-restart journal (unhook.h NJ_AT). Until b24 it ran to 0x90f800 and a
                                         large block (ru, 74 KB) overwrote the journal at 0x90a000 */
+#endif
 static u8 *arena(u32 *len) { u32 a = ((u32)_end + 63) & ~63u; *len = I18N_ARENA_END > a ? I18N_ARENA_END - a : 0; return (u8 *)a; }
 #else
 static u8 sim_arena[160 * 1024] __attribute__((aligned(64)));      /* PC simulator: the payload's free RAM, roughly */
