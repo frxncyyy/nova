@@ -5,6 +5,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 [Semantic Versioning](https://semver.org/). Each release lists the archive's SHA-256 and the
 loader API level it requires.
 
+## [1.0.6-g80] - 2026-12-18
+
+Lumix G80 / G85 (firmware 1.6).
+
+Archive: `NOVA-1.0.6-g80.zip`, SHA-256 `bfc81dfe268b8c1691490028eda6860c15a04b047455e989ae589fdda930dc32`, loader API level `1`
+
+### Added
+- **Auto ISO in Creative Video M** (Exposure > Smooth ISO): Auto (NOVA meters, ISO 200 up to ISO Auto max. (video)) and
+  Manual (your ISO plus exposure compensation). ISO changes follow a smooth curve with a settable transition time.
+  Readout of exposure compensation and actual ISO above the meter. The camera's own ISO is dimmed and tagged SET.
+- **Exposure compensation on the rear wheel** with Synchro Scan on: 1/3 EV a click, range ±1 to ±5 EV, direction option.
+- **Synchro Scan** presets (100 / 50 / 120 / 60 Hz), a frequency tag on the shutter value, and a too-low warning.
+- **False colour** as a NOVA Fn action.
+
+### Fixed
+- Synchro Scan at 1/120 did not match the camera's value, and the shutter could shift while the dial turned.
+- Status text could show stray characters (probable cause of a false "Memory card full" message).
+
 ## [1.0.0] - 2026-12-02
 
 Initial public release.

@@ -205,7 +205,10 @@ class HudCompositor:
         ycc = np.asarray(ov.convert('RGB') if self.rgb else ov.convert('RGB').convert('YCbCr')).astype(np.uint16)
         T, tiles = self.T, []
         h, w = a.shape
-        any_t = a[:h - h % T, :w - w % T].reshape(h // T, T, w // T, T).max(axis=(1, 3)) > 0
+        hp, wp = -(-h // T) * T, -(-w // T) * T          # include the partial edge tiles (1080 = 33 x 32 + 24:
+        pad = np.zeros((hp, wp), a.dtype)                # the last 24 rows were never blended -> bottom HUD row cut)
+        pad[:h, :w] = a
+        any_t = pad.reshape(hp // T, T, wp // T, T).max(axis=(1, 3)) > 0
         for ty in range(any_t.shape[0]):                # merge each tile row into runs: few, wide boxes
             row, tx = any_t[ty], 0
             while tx < row.size:
@@ -663,7 +666,7 @@ USB_SIZES = {'1920x1080': 3}              # the webcam is 1080p only (owner, b25
 USB_SIZE_DEFAULT = '1920x1080'             # picture (virtual attach + condition 2, ~30 fps). 720p / 2160p and the classic
 USB_SIZES_EXPERIMENTAL = {}                # MONW modes (640x480 / 320x240 / 960x720) were removed (map/webcam.md 9.9)
 USB_HD_CODES = (2, 3, 4, 5)                   # need hdr.caps & CAP_HD (NOVA with usbcam v2); 4 needs CAP_V3
-CAP_HD, CAP_V3, CAP_V4, CAP_V6, CAP_SLOT0 = 1, 4, 8, 16, 32
+CAP_HD, CAP_V3, CAP_V4, CAP_V6, CAP_SLOT0, CAP_OSDSTR = 1, 4, 8, 16, 32, 64
 F2_ATTACH = 0x4000                         # cmd_arg bit 31 (usbcam.h UCAM_F2_ATTACH): HDMI manager's own attach
 F2_TVCOND = 0x1000                         # cmd_arg bit 29 (usbcam.h UCAM_F2_TVCOND, experiment)
 F2_LAYERJPEG = 0x200                       # cmd_arg bit 26 (usbcam.h UCAM_F2_LAYERJPEG, v6)
@@ -724,6 +727,7 @@ class Hdr:
         self.tvosd_wh, self.tvosd_stride, self.tvosd_slot0 = struct.unpack_from('<3I', raw, 0x158)   # 0 on older NOVA
         if not self.caps & CAP_SLOT0:                    # 0x160 had other meanings on test cards
             self.tvosd_slot0 = 0
+        self.osd_stride = struct.unpack_from('<I', raw, 0x164)[0] if self.caps & CAP_OSDSTR else 0
 
     def diag2(self):
         wh = lambda v: '%dx%d' % (v & 0xffff, v >> 16)
@@ -1043,7 +1047,7 @@ class UsbSource(Source):
         return bool(al.size) and (al == 0).mean() >= 0.4
 
     def _read_osd(self):
-        """v9: the camera's HUD = the UI's front OSD buffer (ARGB, stride 5120; the LCD shows its top-left 720x480)
+        """v9: the camera's HUD = the UI's front OSD buffer (ARGB, stride 5120, G80 4096 from hdr 0x164; the LCD shows its top-left 720x480)
         cropped to the LCD picture rectangle -> RGBA numpy array, or None"""
         h = self.ring.hdr()
         if not self._hud_wanted(h) or not (h.osd_flags & 2) or not (0x05000000 <= h.osd_addr < 0x06000000) or np is None:
@@ -1052,8 +1056,15 @@ class UsbSource(Source):
         w, hh = h.osd_pic_wh & 0xffff, h.osd_pic_wh >> 16
         if not (0 < w <= 720 and 0 < hh <= 480 and 0 <= x and 0 <= y):
             x, y, w, hh = 0, 0, 720, 480
-        raw = self.tr.read(h.osd_addr + 5120 * y, 5120 * hh)
-        a = np.frombuffer(raw, np.uint8).reshape(hh, 1280, 4)[:, x:x + w]
+        elif y > 0:                         # letterboxed 16:9 picture (G80 video: 720x404 at y 38): the top and bottom
+            x, y, w, hh = 0, 0, 720, 480    # info rows sit in the bars -> whole OSD, 16 % flatter, nothing clipped
+        st = h.osd_stride if 2048 <= h.osd_stride <= 8192 and not h.osd_stride & 3 else 5120   # G80: 4096 (1024x768)
+        if x + w > st // 4:
+            return None
+        raw = self.tr.read(h.osd_addr + st * y, st * hh)
+        a = np.frombuffer(raw, np.uint8).reshape(hh, st // 4, 4)[:, x:x + w]
+        if h.osd_flags & 8:                                         # G80: 0xRRGGBBAA words = bytes A,B,G,R
+            return np.ascontiguousarray(a[:, :, [3, 2, 1, 0]])
         return np.ascontiguousarray(a[:, :, [2, 1, 0, 3]])          # BGRA in memory (0xAARRGGBB words) -> RGBA
 
     def request_probe(self, label, regions=None):
@@ -1086,6 +1097,9 @@ class UsbSource(Source):
             except UsbError as e:
                 log('keep-alive failed:', e)
             self._t_ka = now
+        if getattr(self.args, 'audio', 'on') != 'off' and now - getattr(self, '_t_aud', 0.0) >= 0.03:
+            self._t_aud = now
+            self._poll_audio(now)
         if getattr(self.args, 'hud', 'camera') != 'off' and now - self._t_osd >= 0.125:   # the HUD changes slowly
             # b38fmt: HUD bands only right after a frame was read (the camera's next frame is ~30 ms away), so the
             # frame reads never wait behind a HUD read (skipped frames); while no frames flow, any time
@@ -1131,6 +1145,40 @@ class UsbSource(Source):
                             self.hud.set_osd(o)
             except UsbError as e:
                 log('HUD read failed:', e)
+
+    AUD_BASE_W, AUD_SIZE_W, AUD_WP = 0x01d96d88, 0x01d96d90, 0x01d96da0     # G80 1.6 audio-monitor ring (see AudioHub)
+    AUD_BASE, AUD_SIZE = 0x150f4500, 0x18000
+
+    def _poll_audio(self, now):
+        """camera microphone: with an HDMI sink attached (the webcam's virtual attach counts) the firmware's audio
+        monitor DMAs 48 kHz 16-bit stereo into a fixed ring; follow its write pointer and hand new PCM to AUDIO.
+        The ring is only accepted when base and size read exactly as on the G80 1.6 (other firmware: never guessed)."""
+        try:
+            if getattr(self, '_aud_bus', None) is None:
+                if now < getattr(self, '_aud_retry', 0.0):
+                    return
+                d = self.tr.read(self.AUD_BASE_W, 12)         # base at +0, size at +8 (0x01d96d88 / 0x01d96d90)
+                base, size = struct.unpack_from('<I', d, 0)[0], struct.unpack_from('<I', d, 8)[0]
+                if base != self.AUD_BASE or size != self.AUD_SIZE:
+                    self._aud_retry = now + 2.0             # the monitor starts with the attach transition
+                    return
+                self._aud_bus = base & 0x0fffffff
+                self._aud_last = struct.unpack('<I', self.tr.read(self.AUD_WP, 4))[0] - base
+                log('camera audio: 48 kHz stereo from the HDMI audio-monitor ring (http .../audio.wav)')
+                return
+            wp = struct.unpack('<I', self.tr.read(self.AUD_WP, 4))[0] - self.AUD_BASE
+            last, size, bus = self._aud_last, self.AUD_SIZE, self._aud_bus
+            if not 0 <= wp < size or wp == last:
+                return
+            if wp > last:
+                pcm = self.tr.read(bus + last, wp - last)
+            else:
+                pcm = self.tr.read(bus + last, size - last) + self.tr.read(bus, wp)
+            self._aud_last = wp
+            AUDIO.push(pcm)
+        except UsbError as e:
+            log('audio read failed:', e)
+            self._aud_bus, self._aud_retry = None, now + 2.0
 
     def _reader(self):
         """reads frames as fast as the camera makes them; the newest 3 frames are kept, older ones are dropped
@@ -1541,6 +1589,67 @@ class FileSink:
         self.f.close()
 
 
+class AudioHub:
+    """camera microphone PCM (48 kHz, s16le, stereo) from the reader thread to any listener (HTTP /audio.wav)"""
+    RATE, CH = 48000, 2
+
+    def __init__(self):
+        import collections
+        self.cond, self.chunks, self.seq = threading.Condition(), collections.deque(maxlen=400), 0
+
+    def push(self, pcm):
+        with self.cond:
+            self.seq += 1
+            self.chunks.append((self.seq, pcm))
+            self.cond.notify_all()
+
+    def after(self, last, timeout=1.0):
+        """(new chunks after seq `last`, newest seq)"""
+        with self.cond:
+            self.cond.wait_for(lambda: self.seq != last, timeout=timeout)
+            return [c for q, c in self.chunks if q > last], self.seq
+
+    @staticmethod
+    def wav_header():
+        br = AudioHub.RATE * AudioHub.CH * 2
+        return (b'RIFF' + struct.pack('<I', 0xffffffff) + b'WAVEfmt ' + struct.pack('<IHHIIHH', 16, 1, AudioHub.CH,
+                AudioHub.RATE, br, AudioHub.CH * 2, 16) + b'data' + struct.pack('<I', 0xffffffff))
+
+
+AUDIO = AudioHub()
+
+# /obs: the webcam picture plus the camera microphone for an OBS Browser source ("Control audio via OBS"). The sound is
+# scheduled with Web Audio ~80 ms ahead (re-anchored when it drifts past 350 ms), far below a media player's network
+# buffer. ?delay=MS adds sound delay to line it up with the picture.
+OBS_PAGE = '''<!doctype html><html><head><meta charset="utf-8"><title>NOVA Webcam</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}img{width:100vw;height:100vh;object-fit:contain}
+#m{position:fixed;left:8px;bottom:8px;color:#fff;font:14px sans-serif;opacity:.7}</style></head>
+<body><img src="/" alt=""><div id="m"></div><script>
+const q=new URLSearchParams(location.search), lead=0.08+(+q.get('delay')||0)/1000;
+const ctx=new AudioContext({sampleRate:48000}); let t=0;
+const m=document.getElementById('m');
+function hint(){m.textContent=ctx.state==='running'?'':'click for sound';}
+document.addEventListener('click',()=>ctx.resume().then(hint)); setInterval(hint,1000);
+async function run(){
+  try{
+    const rd=(await fetch('/audio.raw',{cache:'no-store'})).body.getReader(); let rest=new Uint8Array(0);
+    for(;;){
+      const {value,done}=await rd.read(); if(done)break;
+      const b=new Uint8Array(rest.length+value.length); b.set(rest); b.set(value,rest.length);
+      const n=b.length>>2; rest=b.slice(n*4); if(!n)continue;
+      const dv=new DataView(b.buffer,0,n*4), buf=ctx.createBuffer(2,n,48000);
+      const L=buf.getChannelData(0), R=buf.getChannelData(1);
+      for(let i=0;i<n;i++){L[i]=dv.getInt16(4*i,true)/32768; R[i]=dv.getInt16(4*i+2,true)/32768;}
+      const now=ctx.currentTime; if(t<now+0.02||t>now+lead+0.27)t=now+lead;
+      const src=ctx.createBufferSource(); src.buffer=buf; src.connect(ctx.destination); src.start(t); t+=buf.duration;
+    }
+  }catch(e){}
+  setTimeout(run,1000);
+}
+run();
+</script></body></html>'''
+
+
 class HttpMjpegSink:
     """multipart/x-mixed-replace MJPEG server (http://HOST:PORT/) - for OBS 'Media Source'/browser on any OS, e.g. to
     feed OBS Virtual Camera on Windows/macOS. Non-JPEG frames are JPEG-encoded with Pillow."""
@@ -1550,9 +1659,44 @@ class HttpMjpegSink:
         self.cond, self.jpeg, self.n, self.closed = threading.Condition(), None, 0, False
         sink = self
 
+        def page(s):                                     # picture + low-delay sound in one OBS Browser source
+            body = OBS_PAGE.encode()
+            s.send_response(200)
+            s.send_header('Content-Type', 'text/html; charset=utf-8')
+            s.send_header('Content-Length', str(len(body)))
+            s.send_header('Cache-Control', 'no-store')
+            s.end_headers()
+            s.wfile.write(body)
+
+        def audio(s, wav=True):                          # endless WAV (players) or raw s16le stereo (the /obs page)
+            s.send_response(200)
+            s.send_header('Content-Type', 'audio/wav' if wav else 'application/octet-stream')
+            s.send_header('Cache-Control', 'no-store')
+            s.send_header('Connection', 'close')
+            s.end_headers()
+            try:
+                s.connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+                if wav:
+                    s.wfile.write(AudioHub.wav_header())
+                last = AUDIO.seq                             # start at "now": no backlog, lowest delay
+                while not sink.closed:
+                    chunks, last = AUDIO.after(last)
+                    for c in chunks:
+                        s.wfile.write(c)
+                    if chunks:
+                        s.wfile.flush()
+            except OSError:
+                pass
+
         class Hd(http.server.BaseHTTPRequestHandler):
             def do_GET(s):
                 path = s.path.split('?', 1)[0]
+                if path in ('/audio', '/audio.wav'):
+                    return audio(s)
+                if path == '/audio.raw':
+                    return audio(s, wav=False)
+                if path in ('/obs', '/obs.html'):
+                    return page(s)
                 if path not in ('/', '/stream', '/stream.mjpeg'):
                     s.send_response(204 if path == '/favicon.ico' else 404)
                     s.send_header('Content-Length', '0')
@@ -1950,6 +2094,8 @@ def build_parser():
     ap.add_argument('--hud-dump', default='', help='HUD: save the first complete raw TV OSD surface to this file')
     ap.add_argument('--hud-source', choices=('auto', 'tv', 'lcd'), default='auto', help='HUD: auto = the HDMI HUD (TV OSD) '
                     'in the HD modes, the rear-screen HUD otherwise')
+    ap.add_argument('--audio', choices=('on', 'off'), default='on', help='camera microphone over USB (G80 1.6: the HDMI '
+                    'audio-monitor ring) served as http://HOST:PORT/audio.wav')
     ap.add_argument('--hud', choices=('camera', 'on', 'off'), default='camera', help='EXPERIMENTAL camera HUD in the picture '
                     '(may stop the camera\'s stream after ~20 s; off = the stable mode): camera = '
                     'follow the NOVA option "Webcam: camera HUD (experimental)", Off by default (default), on / off = override')

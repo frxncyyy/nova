@@ -1,0 +1,224 @@
+gx80_v13	g80	source
+0x1651d2	0x1df20c	key_site: sole BL caller of KEY_SCAN 0x1dede2, context twin of v13 site (portmap had 0x1df03a, not a BL)
+0x1fc88bc	0x202ab54	key struct: ldr r0 literal at the key site twin; ks[0] bits verified live (MENU 0x1000 DISP 0x800 Fn1 0x80000)
+0x564cd00	0x564ed00	OSD plane 0: screen record [0x3dcb4b8+0x14] live (front idx 1 -> +0x10 = plane 1)
+0x59d0d00	0x594ed00	OSD plane 1: screen record [0x3dcb4b8+0x10] live; planes 1024x768, 0x300000 apart
+0x3dc3058	0x3dcb568	SCR_LCD: pbtwin 40 votes; live entry holds 720x480 / 1024x768 and +0x2c -> record 0x3dcb4b8
+0x3dc3090	0x3dcb5a0	SCR_TV: SCR_LCD + 0x38 as on v1.2 (pbtwin 40 votes)
+0x3c05bf0	0x3c05bb0	SWAP_LIT: G80 funnel 0x932850 ldr r2,[pc,#0x100] literal (pbtwin 68 votes, 0 conflicts)
+0x97249c	0x943372	SRC_SITE1: 2nd BL caller of SET_SRC 0xf61ae in G80 pb1 (v12 callers 0x970f78/0x97249c <-> 0x942114/0x943372)
+0xd027a	0xf61ae	SET_SRC: identical prologue to v12 0xd027a; portmap 0xd15dc was mid-instruction
+0x2b582c	0x2c5b88	LOCK13_ACQ: token twin; v12 pair 0x2b5780/0x2b5ba0 <-> G80 0x2c5b88/0x2c5fa8, neighbours shift +0x10408; portmap 0x2c5ad2 wrong
+0x9721dc	0x9430c4	disp caller id: return address after bl 0x972e5a <-> bl 0x9440f6, same order and shape
+0x9721f0	0x9430d8	disp caller id: return address after bl 0x972e5a <-> bl 0x9440f6, same order and shape
+0x972532	0x943408	disp caller id: return address after bl 0x972e5a <-> bl 0x9440f6, same order and shape
+0x972546	0x94341c	disp caller id: return address after bl 0x972e5a <-> bl 0x9440f6, same order and shape
+0x97264e	0x943500	disp caller id: return address after bl 0x972e5a <-> bl 0x9440f6, same order and shape
+0x97269a	0x943532	disp caller id: return address after bl 0x972e5a <-> bl 0x9440f6, same order and shape
+0x970f78	0x942114	SRC_SITE0: BL to SET_SRC 0xf61ae (twin of v12 bl 0xd027a); live bytes b4f74bd8
+0x1d78686	0x1d98cc6	card state: v1.2 0x1d786bc-0x3a; card getters twin v1.2 0x2b4954 <-> G80 0x2c4c90 (40 insns): base 0x1d98d00
+0x1d78685	0x1d98cc5	card write-protect: base-0x3b, same twin
+0x1fc3bcc	0x2025e6c	touch record: literal of the touch poll call at the hook site (v1.2 0x182406 ldr =0x1fc3bcc <-> G80 0x179040 ldr =0x2025e6c); live: same layout, x 0..639 y 0..479, st 1/3/2
+0x3c0543c	0x3c05400	TV/HDMI screen id (-1 = none): field_twin 10 votes, v1.2 [0x3c05420+0x1c] <-> G80 [0x3c053e0+0x20] (postboot1 0x9718ca->0x9428c4 ...); live -1 without HDMI
+0x24a3a8	0x25d96e	grain SITE_B: v1.2 0x24a324 ldrd r1, r0, [r8, #0x78] (builder 0x249e88) <-> G80 0x25d96e ldrd r1, r0, [r8, #0x80] (builder twin, r8 offsets 0x6c..0x78 +8, 0xe8.. +4); the auto map 0x24b4de was `movs r0,#1; b` (crash on No look)
+0x1d20abc	0x1d40aa8	menu_twin: v1.2 .data 0x1d20abc (row id 0x1f) row in sub table via parent
+0x1d20ac4	0x1d40ab0	menu_twin: v1.2 .data 0x1d20ac4 (row id 0xc) row in sub table via parent
+0x1d20acc	0x1d40ab8	menu_twin: v1.2 .data 0x1d20acc (row id 0x2) row in sub table via parent
+0x1d20ad4	0x1d40ac0	menu_twin: v1.2 .data 0x1d20ad4 (row id 0x3) row in sub table via parent
+0x1d20ae4	0x1d40ad0	menu_twin: v1.2 .data 0x1d20ae4 (row id 0xa) row in sub table via parent
+0x1d20aec	0x1d40ad8	menu_twin: v1.2 .data 0x1d20aec (row id 0x9) row in sub table via parent
+0x1d20af4	0x1d40ae0	menu_twin: v1.2 .data 0x1d20af4 (row id 0x7c) row in sub table via parent
+0x1d20afc	0x1d40ae8	menu_twin: v1.2 .data 0x1d20afc (row id 0x84) row in sub table via parent
+0x1d20b04	0x1d40af0	menu_twin: v1.2 .data 0x1d20b04 (row id 0x12) row in sub table via parent
+0x1d20b0c	0x1d40b00	menu_twin: v1.2 .data 0x1d20b0c (row id 0x55) row in sub table via parent
+0x1d20b14	0x1d40b08	menu_twin: v1.2 .data 0x1d20b14 (row id 0x19) row in sub table via parent
+0x1d20b1c	0x1d40b10	menu_twin: v1.2 .data 0x1d20b1c (row id 0x29) row in sub table via parent
+0x1d20b2c	0x1d40b18	menu_twin: v1.2 .data 0x1d20b2c (row id 0x57) row in sub table via parent
+0x1d20b34	0x1d40b20	menu_twin: v1.2 .data 0x1d20b34 (row id 0x58) row in sub table via parent
+0x1d20b3c	0x1d40b28	menu_twin: v1.2 .data 0x1d20b3c (row id 0x3c) row in sub table via parent
+0x1d20b44	0x1d40b30	menu_twin: v1.2 .data 0x1d20b44 (row id 0x13) row in sub table via parent
+0x1d20b5c	0x1d40b38	menu_twin: v1.2 .data 0x1d20b5c (row id 0x52) row in sub table via parent
+0x1d20b6c	0x1d40b48	menu_twin: v1.2 .data 0x1d20b6c (row id 0x4d) row in sub table via parent
+0x1d20b74	0x1d40b50	menu_twin: v1.2 .data 0x1d20b74 (row id 0x46) row in sub table via parent
+0x1d20b7c	0x1d40b58	menu_twin: v1.2 .data 0x1d20b7c (row id 0x18) row in sub table via parent
+0x1d20b84	0x1d40b60	menu_twin: v1.2 .data 0x1d20b84 (row id 0x1a) row in sub table via parent
+0x1d20b8c	0x1d40b68	menu_twin: v1.2 .data 0x1d20b8c (row id 0x20) row in sub table via parent
+0x1d20b94	0x1d40b70	menu_twin: v1.2 .data 0x1d20b94 (row id 0x39) row in sub table via parent
+0x1d20b9c	0x1d40b78	menu_twin: v1.2 .data 0x1d20b9c (row id 0x17) row in sub table via parent
+0x1d20ba4	0x1d40b80	menu_twin: v1.2 .data 0x1d20ba4 (row id 0x36) row in sub table via parent
+0x1d20bac	0x1d40b88	menu_twin: v1.2 .data 0x1d20bac (row id 0x7e) row in sub table via parent
+0x1d20bb4	0x1d40b90	menu_twin: v1.2 .data 0x1d20bb4 (row id 0xe) row in sub table via parent
+0x1d20bbc	0x1d40b98	menu_twin: v1.2 .data 0x1d20bbc (row id 0x6) row in sub table via parent
+0x1d20bc4	0x1d40ba0	menu_twin: v1.2 .data 0x1d20bc4 (row id 0x16) row in sub table via parent
+0x1d20bcc	0x1d40ba8	menu_twin: v1.2 .data 0x1d20bcc (row id 0x7) row in sub table via parent
+0x1d20bd4	0x1d40bb0	menu_twin: v1.2 .data 0x1d20bd4 (row id 0x21) row in sub table via parent
+0x1d20bdc	0x1d40bb8	menu_twin: v1.2 .data 0x1d20bdc (row id 0x38) row in sub table via parent
+0x1d2100c	0x1d40fe8	menu_twin: v1.2 .data 0x1d2100c (row id 0x0) sub table start via 4 parent(s)
+0x1d2174c	0x1d415b8	menu_twin: v1.2 .data 0x1d2174c (row id 0x1) sub table start via 1 parent(s)
+0x1d21a8c	0x1d41900	menu_twin: v1.2 .data 0x1d21a8c (row id 0x1) sub table start via 1 parent(s)
+0x1d21aac	0x1d41920	menu_twin: v1.2 .data 0x1d21aac (row id 0x1) sub table start via 1 parent(s)
+0x1d21f8c	0x1d41de8	menu_twin: v1.2 .data 0x1d21f8c (row id 0x1f) row in sub table via parent
+0x1d21f94	0x1d41df0	menu_twin: v1.2 .data 0x1d21f94 (row id 0x82) row in sub table via parent
+0x1d21f9c	0x1d41df8	menu_twin: v1.2 .data 0x1d21f9c (row id 0x7b) row in sub table via parent
+0x1d21fa4	0x1d41e00	menu_twin: v1.2 .data 0x1d21fa4 (row id 0x23) row in sub table via parent
+0x1d21fac	0x1d41e08	menu_twin: v1.2 .data 0x1d21fac (row id 0x8) row in sub table via parent
+0x1d21fb4	0x1d41e10	menu_twin: v1.2 .data 0x1d21fb4 (row id 0x24) row in sub table via parent
+0x1d21fc4	0x1d41e20	menu_twin: v1.2 .data 0x1d21fc4 (row id 0x2d) row in sub table via parent
+0x1d21fcc	0x1d41e28	menu_twin: v1.2 .data 0x1d21fcc (row id 0x25) row in sub table via parent
+0x1d21fd4	0x1d41e30	menu_twin: v1.2 .data 0x1d21fd4 (row id 0xa) row in sub table via parent
+0x1d21fdc	0x1d41e38	menu_twin: v1.2 .data 0x1d21fdc (row id 0x55) row in sub table via parent
+0x1d21fe4	0x1d41e40	menu_twin: v1.2 .data 0x1d21fe4 (row id 0x19) row in sub table via parent
+0x1d21fec	0x1d41e48	menu_twin: v1.2 .data 0x1d21fec (row id 0x29) row in sub table via parent
+0x1d21ff4	0x1d41e50	menu_twin: v1.2 .data 0x1d21ff4 (row id 0x7e) row in sub table via parent
+0x1d21ffc	0x1d41e60	menu_twin: v1.2 .data 0x1d21ffc (row id 0x2a) row in sub table via parent
+0x1d22004	0x1d41e68	menu_twin: v1.2 .data 0x1d22004 (row id 0x6) row in sub table via parent
+0x1d2200c	0x1d41e70	menu_twin: v1.2 .data 0x1d2200c (row id 0x7) row in sub table via parent
+0x1d22014	0x1d41e78	menu_twin: v1.2 .data 0x1d22014 (row id 0x35) row in sub table via parent
+0x1d2201c	0x1d41e80	menu_twin: v1.2 .data 0x1d2201c (row id 0x4b) row in sub table via parent
+0x1d22024	0x1d41e88	menu_twin: v1.2 .data 0x1d22024 (row id 0x27) row in sub table via parent
+0x1d2202c	0x1d41e90	menu_twin: v1.2 .data 0x1d2202c (row id 0x28) row in sub table via parent
+0x1d22034	0x1d41ea8	menu_twin: v1.2 .data 0x1d22034 (row id 0x22) row in sub table via parent
+0x1d2203c	0x1d41eb0	menu_twin: v1.2 .data 0x1d2203c (row id 0x7f) row in sub table via parent
+0x1d2204c	0x1d41ec8	menu_twin: v1.2 .data 0x1d2204c (row id 0x0) sub table start via 3 parent(s)
+0x1d22094	0x1d41f10	menu_twin: v1.2 .data 0x1d22094 (row id 0x2) sub table start via 1 parent(s)
+0x1d229c4	0x1d42898	menu_twin: v1.2 .data 0x1d229c4 (row id 0x1) sub table start via 1 parent(s)
+0x1d229dc	0x1d428b0	menu_twin: v1.2 .data 0x1d229dc (row id 0x1) sub table start via 2 parent(s)
+0x1d22c7c	0x1d42b50	menu_twin: v1.2 .data 0x1d22c7c (row id 0x3) row in sub table via parent
+0x1d22c84	0x1d42b58	menu_twin: v1.2 .data 0x1d22c84 (row id 0x12) row in sub table via parent
+0x1d22c8c	0x1d42b60	menu_twin: v1.2 .data 0x1d22c8c (row id 0x16) row in sub table via parent
+0x1d22c94	0x1d42b68	menu_twin: v1.2 .data 0x1d22c94 (row id 0x1c) row in sub table via parent
+0x1d22c9c	0x1d42b78	menu_twin: v1.2 .data 0x1d22c9c (row id 0x1e) row in sub table via parent
+0x1d22ca4	0x1d42b80	menu_twin: v1.2 .data 0x1d22ca4 (row id 0x1a) row in sub table via parent
+0x1d22cac	0x1d42b88	menu_twin: v1.2 .data 0x1d22cac (row id 0xf) row in sub table via parent
+0x1d22cb4	0x1d42b90	menu_twin: v1.2 .data 0x1d22cb4 (row id 0x10) row in sub table via parent
+0x1d22cbc	0x1d42b98	menu_twin: v1.2 .data 0x1d22cbc (row id 0x14) row in sub table via parent
+0x1d22cc4	0x1d42ba0	menu_twin: v1.2 .data 0x1d22cc4 (row id 0x18) row in sub table via parent
+0x1d22ccc	0x1d42ba8	menu_twin: v1.2 .data 0x1d22ccc (row id 0x17) row in sub table via parent
+0x1d22cd4	0x1d42bb0	menu_twin: v1.2 .data 0x1d22cd4 (row id 0x6) row in sub table via parent
+0x1d22cdc	0x1d42bb8	menu_twin: v1.2 .data 0x1d22cdc (row id 0x7) row in sub table via parent
+0x1d22ce4	0x1d42bc0	menu_twin: v1.2 .data 0x1d22ce4 (row id 0x9) row in sub table via parent
+0x1d22cec	0x1d42bc8	menu_twin: v1.2 .data 0x1d22cec (row id 0xa) row in sub table via parent
+0x1d22cf4	0x1d42bd0	menu_twin: v1.2 .data 0x1d22cf4 (row id 0xe) row in sub table via parent
+0x1d22cfc	0x1d42bd8	menu_twin: v1.2 .data 0x1d22cfc (row id 0x2) row in sub table via parent
+0x1d22d04	0x1d42be0	menu_twin: v1.2 .data 0x1d22d04 (row id 0x1) row in sub table via parent
+0x1d22d0c	0x1d42be8	menu_twin: v1.2 .data 0x1d22d0c (row id 0x13) row in sub table via parent
+0x1d22d14	0x1d42bf0	menu_twin: v1.2 .data 0x1d22d14 (row id 0x1d) row in sub table via parent
+0x1d22d1c	0x1d42bf8	menu_twin: v1.2 .data 0x1d22d1c (row id 0x1b) row in sub table via parent
+0x1d233ec	0x1d432c0	menu_twin: v1.2 .data 0x1d233ec (row id 0x0) sub table start via 1 parent(s)
+0x1d2387c	0x1d437a8	menu_twin: v1.2 .data 0x1d2387c (row id 0x1) sub table start via 1 parent(s)
+0x1d23a8c	0x1d439d8	menu_twin: v1.2 .data 0x1d23a8c (row id 0x1) sub table start via 3 parent(s)
+0x1d23abc	0x1d43a08	menu_twin: v1.2 .data 0x1d23abc (row id 0x1) sub table start via 1 parent(s)
+0x1d23adc	0x1d43a28	menu_twin: v1.2 .data 0x1d23adc (row id 0x119) row in sub table via parent
+0x1d23ae4	0x1d43a30	menu_twin: v1.2 .data 0x1d23ae4 (row id 0xde) row in sub table via parent
+0x1d23aec	0x1d43a38	menu_twin: v1.2 .data 0x1d23aec (row id 0xd5) row in sub table via parent
+0x1d23af4	0x1d43a40	menu_twin: v1.2 .data 0x1d23af4 (row id 0xff) row in sub table via parent
+0x1d23afc	0x1d43a48	menu_twin: v1.2 .data 0x1d23afc (row id 0x111) row in sub table via parent
+0x1d23b04	0x1d43a50	menu_twin: v1.2 .data 0x1d23b04 (row id 0xe2) row in sub table via parent
+0x1d23b0c	0x1d43a58	menu_twin: v1.2 .data 0x1d23b0c (row id 0x10f) row in sub table via parent
+0x1d23b14	0x1d43a60	menu_twin: v1.2 .data 0x1d23b14 (row id 0x107) row in sub table via parent
+0x1d23b1c	0x1d43a68	menu_twin: v1.2 .data 0x1d23b1c (row id 0x11a) row in sub table via parent
+0x1d23b24	0x1d43a70	menu_twin: v1.2 .data 0x1d23b24 (row id 0xdf) row in sub table via parent
+0x1d23b2c	0x1d43a78	menu_twin: v1.2 .data 0x1d23b2c (row id 0xeb) row in sub table via parent
+0x1d23b3c	0x1d43a90	menu_twin: v1.2 .data 0x1d23b3c (row id 0xd4) row in sub table via parent
+0x1d23b44	0x1d43a98	menu_twin: v1.2 .data 0x1d23b44 (row id 0xe9) row in sub table via parent
+0x1d23b4c	0x1d43aa0	menu_twin: v1.2 .data 0x1d23b4c (row id 0x118) row in sub table via parent
+0x1d23b54	0x1d43aa8	menu_twin: v1.2 .data 0x1d23b54 (row id 0xf3) row in sub table via parent
+0x1d23b5c	0x1d43ab0	menu_twin: v1.2 .data 0x1d23b5c (row id 0x115) row in sub table via parent
+0x1d23b64	0x1d43ab8	menu_twin: v1.2 .data 0x1d23b64 (row id 0xe6) row in sub table via parent
+0x1d23b6c	0x1d43ac0	menu_twin: v1.2 .data 0x1d23b6c (row id 0xe7) row in sub table via parent
+0x1d23b74	0x1d43ad0	menu_twin: v1.2 .data 0x1d23b74 (row id 0xf9) row in sub table via parent
+0x1d23b7c	0x1d43ad8	menu_twin: v1.2 .data 0x1d23b7c (row id 0x11e) row in sub table via parent
+0x1d23b84	0x1d43ae0	menu_twin: v1.2 .data 0x1d23b84 (row id 0x123) row in sub table via parent
+0x1d23b8c	0x1d43ae8	menu_twin: v1.2 .data 0x1d23b8c (row id 0xfe) row in sub table via parent
+0x1d23b94	0x1d43af0	menu_twin: v1.2 .data 0x1d23b94 (row id 0xf2) row in sub table via parent
+0x1d23ba4	0x1d43af8	menu_twin: v1.2 .data 0x1d23ba4 (row id 0xe3) row in sub table via parent
+0x1d23bac	0x1d43b00	menu_twin: v1.2 .data 0x1d23bac (row id 0xe4) row in sub table via parent
+0x1d23bb4	0x1d43b08	menu_twin: v1.2 .data 0x1d23bb4 (row id 0xe5) row in sub table via parent
+0x1d23bbc	0x1d43b10	menu_twin: v1.2 .data 0x1d23bbc (row id 0xee) row in sub table via parent
+0x1d23bc4	0x1d43b18	menu_twin: v1.2 .data 0x1d23bc4 (row id 0xef) row in sub table via parent
+0x1d23bcc	0x1d43b20	menu_twin: v1.2 .data 0x1d23bcc (row id 0x10d) row in sub table via parent
+0x1d23bd4	0x1d43b28	menu_twin: v1.2 .data 0x1d23bd4 (row id 0xfa) row in sub table via parent
+0x1d23bdc	0x1d43b38	menu_twin: v1.2 .data 0x1d23bdc (row id 0x110) row in sub table via parent
+0x1d23be4	0x1d43b40	menu_twin: v1.2 .data 0x1d23be4 (row id 0x104) row in sub table via parent
+0x1d23bec	0x1d43b48	menu_twin: v1.2 .data 0x1d23bec (row id 0xf1) row in sub table via parent
+0x1d23bf4	0x1d43b58	menu_twin: v1.2 .data 0x1d23bf4 (row id 0x105) row in sub table via parent
+0x1d23bfc	0x1d43b68	menu_twin: v1.2 .data 0x1d23bfc (row id 0xea) row in sub table via parent
+0x1d23c04	0x1d43b70	menu_twin: v1.2 .data 0x1d23c04 (row id 0x103) row in sub table via parent
+0x1d23c0c	0x1d43b78	menu_twin: v1.2 .data 0x1d23c0c (row id 0xfd) row in sub table via parent
+0x1d23c14	0x1d43b80	menu_twin: v1.2 .data 0x1d23c14 (row id 0x10e) row in sub table via parent
+0x1d23c1c	0x1d43b88	menu_twin: v1.2 .data 0x1d23c1c (row id 0xda) row in sub table via parent
+0x1d23c6c	0x1d43bd8	menu_twin: v1.2 .data 0x1d23c6c (row id 0x1) sub table start via 1 parent(s)
+0x1d23c8c	0x1d43c00	menu_twin: v1.2 .data 0x1d23c8c (row id 0x3) sub table start via 1 parent(s)
+0x1d23cac	0x1d43c20	menu_twin: v1.2 .data 0x1d23cac (row id 0x1) sub table start via 1 parent(s)
+0x1d23cc4	0x1d43c38	menu_twin: v1.2 .data 0x1d23cc4 (row id 0x0) sub table start via 1 parent(s)
+0x1d23cdc	0x1d43c50	menu_twin: v1.2 .data 0x1d23cdc (row id 0x0) sub table start via 1 parent(s)
+0x1d23cf4	0x1d43c68	menu_twin: v1.2 .data 0x1d23cf4 (row id 0x1) sub table start via 1 parent(s)
+0x1d23d44	0x1d43cb8	menu_twin: v1.2 .data 0x1d23d44 (row id 0x1) sub table start via 2 parent(s)
+0x1d23d5c	0x1d43cd0	menu_twin: v1.2 .data 0x1d23d5c (row id 0x0) sub table start via 1 parent(s)
+0x1d23d74	0x1d43ce8	menu_twin: v1.2 .data 0x1d23d74 (row id 0x1) sub table start via 4 parent(s)
+0x1d23d9c	0x1d43d10	menu_twin: v1.2 .data 0x1d23d9c (row id 0x4) sub table start via 1 parent(s)
+0x1d23dcc	0x1d43d40	menu_twin: v1.2 .data 0x1d23dcc (row id 0x0) sub table start via 1 parent(s)
+0x1d23de4	0x1d43d58	menu_twin: v1.2 .data 0x1d23de4 (row id 0x0) sub table start via 1 parent(s)
+0x1d23dfc	0x1d43d70	menu_twin: v1.2 .data 0x1d23dfc (row id 0x1) sub table start via 1 parent(s)
+0x1d23e14	0x1d43d88	menu_twin: v1.2 .data 0x1d23e14 (row id 0x1) sub table start via 1 parent(s)
+0x1d23e44	0x1d43e00	menu_twin: v1.2 .data 0x1d23e44 (row id 0x0) sub table start via 1 parent(s)
+0x1d23e5c	0x1d43e18	menu_twin: v1.2 .data 0x1d23e5c (row id 0x1) sub table start via 1 parent(s)
+0x1d23e8c	0x1d43e48	menu_twin: v1.2 .data 0x1d23e8c (row id 0x1) sub table start via 1 parent(s)
+0x1d23ea4	0x1d43e60	menu_twin: v1.2 .data 0x1d23ea4 (row id 0x1) sub table start via 2 parent(s)
+0x1d23ebc	0x1d43e78	menu_twin: v1.2 .data 0x1d23ebc (row id 0x1) sub table start via 1 parent(s)
+0x1d23eec	0x1d43ea8	menu_twin: v1.2 .data 0x1d23eec (row id 0x1) sub table start via 1 parent(s)
+0x1d23f04	0x1d43ec0	menu_twin: v1.2 .data 0x1d23f04 (row id 0x0) sub table start via 1 parent(s)
+0x1d23f1c	0x1d43ed8	menu_twin: v1.2 .data 0x1d23f1c (row id 0x1) sub table start via 1 parent(s)
+0x1d23f4c	0x1d43ef0	menu_twin: v1.2 .data 0x1d23f4c (row id 0x0) sub table start via 3 parent(s)
+0x1d23f64	0x1d43f08	menu_twin: v1.2 .data 0x1d23f64 (row id 0x0) sub table start via 2 parent(s)
+0x1d23f7c	0x1d43f20	menu_twin: v1.2 .data 0x1d23f7c (row id 0x1) sub table start via 1 parent(s)
+0x1d24024	0x1d43fe0	menu_twin: v1.2 .data 0x1d24024 (row id 0x1) sub table start via 1 parent(s)
+0x1d2403c	0x1d43ff8	menu_twin: v1.2 .data 0x1d2403c (row id 0x1) sub table start via 1 parent(s)
+0x1d24054	0x1d44010	menu_twin: v1.2 .data 0x1d24054 (row id 0x1) sub table start via 1 parent(s)
+0x1d2406c	0x1d44028	menu_twin: v1.2 .data 0x1d2406c (row id 0x3) sub table start via 1 parent(s)
+0x1d240d4	0x1d44090	menu_twin: v1.2 .data 0x1d240d4 (row id 0x1) sub table start via 1 parent(s)
+0x1d240ec	0x1d440a8	menu_twin: v1.2 .data 0x1d240ec (row id 0x0) sub table start via 1 parent(s)
+0x1d24104	0x1d440c0	menu_twin: v1.2 .data 0x1d24104 (row id 0x1) sub table start via 1 parent(s)
+0x1d2411c	0x1d440d8	menu_twin: v1.2 .data 0x1d2411c (row id 0x2) sub table start via 1 parent(s)
+0x1d2413c	0x1d440f8	menu_twin: v1.2 .data 0x1d2413c (row id 0x0) sub table start via 1 parent(s)
+0x1d250d4	0x1d450a8	menu_twin: v1.2 .data 0x1d250d4 (row id 0x0) sub table start via 1 parent(s)
+0x1d250fc	0x1d450d0	menu_twin: v1.2 .data 0x1d250fc (row id 0x1) sub table start via 1 parent(s)
+0x3c64e70	0x3c64ecc	natmenu FW_LANG_BYTE: literal of the ldrb in str_ptr 0xa0a380, read from live RAM (pool 0xa0a5e4); the g80_postboot_ram.bin dump differs from live RAM here
+0x1d219f4	0x1d219f4	menu_twin: no G80 twin (no unique match (42 candidates)); resolver had 0x1d41860 (wrong row): kept v1.2 so natmenu's G80_ROW_OK gate drops it
+0x1d22ffc	0x1d42ee0	menu_twin: v1.2 .data 0x1d22ffc row in sub table via parent; resolver had 0x1d42ed8 (a G80 row with a different id)
+0x1d23004	0x1d42ee8	menu_twin: v1.2 .data 0x1d23004 row in sub table via parent; resolver had 0x1d42ee0 (a G80 row with a different id)
+0x1d2300c	0x1d42ef0	menu_twin: v1.2 .data 0x1d2300c row in sub table via parent; resolver had 0x1d42ee8 (a G80 row with a different id)
+0x1d23014	0x1d42ef8	menu_twin: v1.2 .data 0x1d23014 row in sub table via parent; resolver had 0x1d42ef0 (a G80 row with a different id)
+0x1d2301c	0x1d42f00	menu_twin: v1.2 .data 0x1d2301c row in sub table via parent; resolver had 0x1d42ef8 (a G80 row with a different id)
+0x1d23024	0x1d42f08	menu_twin: v1.2 .data 0x1d23024 row in sub table via parent; resolver had 0x1d42f00 (a G80 row with a different id)
+0x1d2302c	0x1d42f10	menu_twin: v1.2 .data 0x1d2302c row in sub table via parent; resolver had 0x1d42f08 (a G80 row with a different id)
+0x1d23034	0x1d42f18	menu_twin: v1.2 .data 0x1d23034 row in sub table via parent; resolver had 0x1d42f10 (a G80 row with a different id)
+0x1d2303c	0x1d2303c	menu_twin: no G80 twin (row id not in the G80 sub table); resolver had 0x1d42f18 (wrong row): kept v1.2 so natmenu's G80_ROW_OK gate drops it
+0x1d241bc	0x1d241bc	menu_twin: ambiguous (a {1,0} list, many identical in G80; rows 7/9 only); resolver had 0x1d44178 (type-0 rows): kept v1.2 so G80_ROW_OK drops it
+0x3dfce90	0x3e056c0	hud D_BASE (pb1 drawing mirror): field_twin 40/32/155 votes for +0/+4/+6; live 12 Dec 2026 reads 00000000 0000 0110 (+6 = 0x1001 live view)
+0xa578e4	0xa3008e	natmenu FW_VAL_GET menu_value(kind,id): found in LIVE RAM (dump 12 Dec 2026; the postboot dump has it at 0xa30092 and differs from live RAM in most blocks); kind table drops one entry: v1.2 kind 7 (MP) = G80 6
+0x232a52	0x23eb48	natmenu L1 page 0/9 handler: tail b.w in the G80 twin of the v1.2 page dispatch (L1 block 0x23fa86 = v1.2 0x233864, L2 0x23fadc..= 0x2338ba..); the resolver had a neighbouring function
+0x232368	0x23e3cc	natmenu L1 page 1 handler: tail b.w in the G80 twin of the v1.2 page dispatch (L1 block 0x23fa86 = v1.2 0x233864, L2 0x23fadc..= 0x2338ba..); the resolver had a neighbouring function
+0x23208c	0x23e0dc	natmenu L1 page 2 handler: tail b.w in the G80 twin of the v1.2 page dispatch (L1 block 0x23fa86 = v1.2 0x233864, L2 0x23fadc..= 0x2338ba..); the resolver had a neighbouring function
+0x2326da	0x23e7a4	natmenu L1 page 3 handler: tail b.w in the G80 twin of the v1.2 page dispatch (L1 block 0x23fa86 = v1.2 0x233864, L2 0x23fadc..= 0x2338ba..); the resolver had a neighbouring function
+0x2316e0	0x23d6d4	natmenu L2 page 0/9 handler: tail b.w in the G80 twin of the v1.2 page dispatch (L1 block 0x23fa86 = v1.2 0x233864, L2 0x23fadc..= 0x2338ba..); the resolver had a neighbouring function
+0x230f5e	0x23cee0	natmenu L2 page 1 handler: tail b.w in the G80 twin of the v1.2 page dispatch (L1 block 0x23fa86 = v1.2 0x233864, L2 0x23fadc..= 0x2338ba..); the resolver had a neighbouring function
+0x230d50	0x23cce4	natmenu L2 page 2 (callers 0x23f18e/0x23fa00 = v1.2 0x232ff8/0x2337ea) handler: tail b.w in the G80 twin of the v1.2 page dispatch (L1 block 0x23fa86 = v1.2 0x233864, L2 0x23fadc..= 0x2338ba..); the resolver had a neighbouring function
+0x2314c4	0x23d494	natmenu L2 page 3 handler: tail b.w in the G80 twin of the v1.2 page dispatch (L1 block 0x23fa86 = v1.2 0x233864, L2 0x23fadc..= 0x2338ba..); the resolver had a neighbouring function
+0x1f6028f	0x1f8b18a	Fn table working copy (REC slots): CONFIRMED live 14 Dec: camera menu Fn1 AF mode -> WB changed 0x1f8b18a 0x29->0x28 (and saved copy 0x400ea); Fn2 = 0x1f8b18b
+0x400df	0x400ea	Fn table, saved settings copy: CONFIRMED live 14 Dec (Fn1 byte changed with the working copy); read-only sanity check in native.c
+0x2d3770	0x1a7170	night: MTX_STATE literal of the G80 commit fn (ldr r5,[pc,#0x58] at 0x1a7116); read live 14 Dec = 0x1d962a8
+0x2d3774	0x1a7174	night: HW_MTX literal next to it; read live 14 Dec = 0x7c05646c
+0x2b6f10	0x2c7224	night: ACT_OUT literal of the active-output getter (ldr r0,[pc,#0x1b4] at 0x2c706e); read live 14 Dec = 0x1d96a34
+0x2defb0	0x1e7280	usbcam: WLV start callback (bx lr) = word 1 of the G80 cb table 0x6f7ea0 registered by LV_INIT 0x1e74da (exact twin of v12 0x2df15e); the portmap had an unrelated bx lr at 0x1c17f4
+0x2defb2	0x1e7282	usbcam: WLV stop callback (bx lr) = word 2 of the same G80 cb table 0x6f7ea0
+0x1d7ca2c	0x1d9d03c	usbcam: camera-mode condition flags. G80 loads base 0x1d9d004 then adds #0x38 (COND_SET 0x270246, COND_SELECT 0x2701e4); v12 loads 0x1d7ca24 = base 0x1d7c9ec + 0x38 directly, so ram_map paired 0x1d7ca2c with the base
+0x3df9670	0x3e01ea0	usbcam: memory-manager allocated-block list {u8 count; 24-B entries from +4}: literal of 4 twinned postboot1 sites (v12 0x929694/0x92a0d8/0x92a276/0x92a32a -> G80 0x927c90/0x92866e/0x92880c/0x9288c0), image and live dump agree; walk loop identical
+0x6b74fc	0x6f9f08	usbcam: allocator class vtable (allocator 11 at 0x205db6c): the only G80 word holding its first method 0x2e9547 (= twin of v12 0x30a35a), methods follow in the same order
+0x25f97e	0x26ffbe	usbcam: camera-mode switch follow-up (COND_POST), twin 29/30 (only the condition base literal differs)
+0x1f5631c	0x1f8113c	usbcam: HDMI hot-plug state bytes (HPD = +1): literal of the HPD site twin 0x22ee04; same +0x2ae20 shift as the rest of that RAM block
+0x21a110	0x22ee04	usbcam: HPD_SITE 'HDMI sink connected?' twin (ldr =0x1f8113c; ldrb [r0,#1]; cmp #1): 16 BL callers (v12 14), called by the HPD predicate twin 0x2a042e
+0x28d4c4	0x2a1dfa	usbcam: FMT_SITE HDMI output-format selector, the bl target at the state-machine call site 0x29f0ac (twin of v12 0x2882c6, same tbb table). Recompiled on the G80 (entry push.w {r4-r8,lr})
+0x519ce00	0x519ce00	usbcam: SMALL_RING inside the firmware JPEG buffer region: allocator 11 base handle 0x15144500 is unchanged on the G80 (twin 0x2f3296 loads the same literal)
+0x285bca	0x29c8aa	smooth gain: SG_SITE, BL to sensor-apply right after the exposure-apply call (v12 0x285b0a/G80 0x29c896 -> 0x284ad4/0x29b804, sole callers); v12 0x285b1e
+0x2877a8	0x29e480	smooth gain: SG_FN sensor-apply, the BL target at SG_SITE (sole caller on G80); v12 0x2876fc

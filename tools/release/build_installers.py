@@ -217,13 +217,30 @@ def build_engine(key: str, stage: Path) -> Path:
     copy_tree_clean(INSTALLER / "gx80inst", eng / "gx80inst")
     (eng / "data").mkdir()
     shutil.copy2(INSTALLER / "data" / "targets.json", eng / "data" / "targets.json")
+    # Bundle one NOVA release per camera model. The engine (paths.bundled_nova) picks the release whose manifest
+    # firmware matches the connected camera, so several may ship together (e.g. GX80 dispatcher + G80). Guard that
+    # no two releases claim the same firmware, which would make that pick ambiguous.
     nova = sorted((INSTALLER / "data" / "nova").glob("NOVA-*.zip"))
-    if len(nova) != 1:
-        raise SystemExit(f"installer/data/nova must hold exactly one NOVA release zip, found {len(nova)}")
+    if not nova:
+        raise SystemExit("installer/data/nova must hold at least one NOVA release zip, found none")
+    claimed: dict[str, Path] = {}
+    for z in nova:
+        try:
+            import zipfile
+            fw = json.loads(zipfile.ZipFile(z).read("NOVA-MANIFEST.json").decode("utf-8")).get("firmware", "1.2")
+        except (OSError, KeyError, ValueError, zipfile.BadZipFile) as e:
+            raise SystemExit(f"{z.name} is not a readable NOVA release: {e}")
+        fws = [str(x) for x in fw] if isinstance(fw, list) else [str(fw)]
+        for f in fws:
+            if f in claimed:
+                raise SystemExit(f"two NOVA releases both target firmware {f}: {claimed[f].name} and {z.name}; "
+                                 "keep only one per model")
+            claimed[f] = z
     (eng / "data" / "nova").mkdir()
-    for f in (nova[0], Path(str(nova[0]) + ".sha256")):
-        if f.exists():
-            shutil.copy2(f, eng / "data" / "nova" / f.name)
+    for z in nova:
+        for f in (z, Path(str(z) + ".sha256")):
+            if f.exists():
+                shutil.copy2(f, eng / "data" / "nova" / f.name)
     shutil.copytree(INSTALLER / "udev", eng / "udev")
     shutil.copy2(INSTALLER / "libusb-pins.txt", eng / "libusb-pins.txt")
 

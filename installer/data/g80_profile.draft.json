@@ -1,0 +1,56 @@
+{
+  "_draft": "DRAFT G80 (MC361, v1.6) firmware profile for installer/data/targets.json. NOT loaded by the installer (only targets.json is). Merge into targets.json['firmware'] once every TODO is filled from a camera. Phase 2 of the path-B plan (developer/docs/G80-STATUS.md).",
+  "_offline_facts_14dec": {
+    "official_fw": {"name": "G80__V16.bin", "sha256": "49aa4cc9d1a511198749c8de5f1a48212f7bec8739ffe913c0c77b4f7f8c8c6e", "size": 76730368},
+    "built_packages": {
+      "key": {"file": "g80_v16_key_v161_signed.bin", "sha256": "c41c83f11a40f673cc92f69ec4869d20a03e53c6d12b42fcd89f036ce52a7d17", "size": 76730368},
+      "loader6": {"file": "g80_v16_loader6_v161_signed.bin", "sha256": "7e8b37ef00949e8ade983d9608b412704300a9e773c0f8dc5afffe1a11b9f09c", "size": 76730368}
+    },
+    "pubkey_live_addr": "0x0069e1ce",
+    "pubkey_file_is_live_plus": "0x100",
+    "pubkey_program_offset": "0x67e2ce",
+    "pubkey_offset_verified": "14 Dec: rebuilding the key package with the MC361 key + this offset reproduces the published SHA c41c83f1... bit-for-bit",
+    "package_version_bump": {"old": "0x0160", "new": "0x0161", "offsets": ["0x1c", "0x2bc"], "note": "g80_build_key VERS_OLD/VERS_NEW/VERS_OFFS"},
+    "fwid_words": {"addrs": ["0xa0080", "0xac160", "0xd0208", "0xe2204"], "g80": ["0xfa19f169", "0x4a0d0180", "0x60a61c76", "0x43614a33"], "note": "NOVA detects G80 by these 4 words (fwid.h). The installer's single version_word_addr for G80 is NOT confirmed (gather_targets saw 0x0151 at 0xa0002, suspect wrong addr)."}
+  },
+  "_todo_live_reads": [
+    "version_word + its address: which word uniquely identifies G80 v1.6 at the installer's read address (must not collide with GX80 0x0120).",
+    "settings addrs: init_state, area_code, region_gate, pal_latch, hw_latch (gather_targets has GX80 candidates to confirm on G80).",
+    "battery.bar_code_addr + ok_codes (confirm 1=full on G80).",
+    "blocks{key,hook,ldr,version}: addr + SHA-256 of the 1 KiB RAM block in each state. official (stock) now; custom (after key flash); loader (after loader6 flash). These are the state-classification fingerprints.",
+    "loader_status + test_payload expect{} on G80 (open_rc, bytes_read, ret, cell).",
+    "areas table + identity word_index/area for MC361."
+  ],
+  "_resolved_14dec": [
+    "aes5 key: with the MC361 key (local file g80_aes5.key), rebuilding the key package reproduces published SHA c41c83f1... bit-for-bit.",
+    "pubkey program offset 0x67e2ce (unique).",
+    "header_bump 0x1c/0x2bc, 0x60->0x61."
+  ],
+  "id": "g80-v1.6",
+  "label": "G80 1.6",
+  "version_word": "TODO",
+  "official_package": {
+    "name": "G80__V16.bin",
+    "sha256": "49aa4cc9d1a511198749c8de5f1a48212f7bec8739ffe913c0c77b4f7f8c8c6e",
+    "size": 76730368,
+    "search": ["firmware/G80__V16.bin", "~/Downloads/G80__V16.bin"],
+    "download": "DMC-G80/G85 body firmware Ver.1.6 (unpack the Panasonic installer to get G80__V16.bin)",
+    "download_site": "https://av.jpn.support.panasonic.com/support/global/cs/dsc/"
+  },
+  "aes5": {
+    "model": "MC361",
+    "_note": "MC361 key is a local file (targets.json aes5 key_file g80_aes5.key); it is not shipped."
+  },
+  "identity": {"area": "0x20", "word_index": "TODO", "words": 24, "manufacturer": "Panasonic", "models": ["DMC-G80", "DMC-G85", "DMC-G81"]},
+  "settings": {"init_state_addr": "TODO", "area_code_addr": "TODO", "region_gate_addr": "TODO", "pal_latch_addr": "TODO", "hw_latch_addr": "TODO"},
+  "battery": {"bar_code_addr": "TODO", "ok_codes": [1], "meaning": {"1": "full", "4": "empty"}},
+  "packages": {
+    "key": {"file": "candidates/g80_v16_key_v161_signed.bin", "sha256": "c41c83f11a40f673cc92f69ec4869d20a03e53c6d12b42fcd89f036ce52a7d17", "size": 76730368, "result_state": "keyed", "recipe": [{"kind": "pubkey", "component": "program", "offset": "0x67e2ce"}]},
+    "loader6": {"file": "candidates/g80_v16_loader6_v161_signed.bin", "sha256": "7e8b37ef00949e8ade983d9608b412704300a9e773c0f8dc5afffe1a11b9f09c", "size": 76730368, "result_state": "installed", "recipe": [{"kind": "loader_json", "path": "project/dist/g80/loader_v6_g80.json", "component": "program", "link_base": "0x20000"}, {"kind": "pubkey", "component": "program", "offset": "0x67e2ce"}]}
+  },
+  "routes": {"tested": {"packages": ["key", "loader6"], "note": "The two G80 flashes (key then loader6). Default."}},
+  "default_route": "tested",
+  "ram_key": {"tool": "g80_pubkey_patch", "mode": "normal-mode-update-prompt", "key_addr": "0x0069e1ce", "block": "key", "note": "G80 differs from GX80: the pubkey is written into RAM at the update prompt in NORMAL mode, not service mode."},
+  "header_bump": [{"offset": "0x1c", "old": "0x60", "new": "0x61"}, {"offset": "0x2bc", "old": "0x60", "new": "0x61"}],
+  "blocks": "TODO"
+}

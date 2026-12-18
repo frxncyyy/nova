@@ -3,9 +3,20 @@
 #include "g9_ae.h"
 #include "g9ports.h"
 
+#ifdef NOVA_G80
+/* port13 G80: the same Auto-ISO table block (0x90 bytes from v1.2 0x467340, byte-identical apart from its own pointers)
+ * sits at 0x485ef0; the movie ceiling is movw r9 (not r8) at the relocated C_MOVHI. Written in parts: kept out of the
+ * v1.2 address rewrite. */
+#define T_ENTRY   ((0x485f0u << 4) | 0x8u)
+#define T_FLASH1  ((0x485f1u << 4) | 0x8u)
+#define T_FLASH2  ((0x485f6u << 4) | 0xcu)
+#define MOVHI_RD  9u
+#else
 #define T_ENTRY   0x467358u      /* default P/A Auto-ISO table entry {s16 Tv_thr, Sv_lo, Sv_hi}: 00 06 00 01 00 05 */
 #define T_FLASH1  0x467368u      /* flash table entry: 00 06 00 01 00 01 */
 #define T_FLASH2  0x4673bcu      /* flash table entry: 00 06 00 01 00 03 */
+#define MOVHI_RD  8u
+#endif
 #define C_OFS76   0x12f9f2u      /* ldrh.w r5,[ip,#0x76] (focal offset) : bc f8 76 50 */
 #define C_MOVHI   0x145876u      /* movw r8,#0x500 (movie Auto-ISO ceiling) : 40 f2 00 58 */
 #define C_ECAPP   0x130904u      /* EC application entry: push {r4,r5,r6,lr}; mov r5,r0 : 70 b5 05 46 */
@@ -129,7 +140,7 @@ int g9_ae_apply(const g9_ae_cfg *c)
     put16(T_ENTRY, (u16)tv); put16(T_ENTRY + 2, (u16)lo); put16(T_ENTRY + 4, (u16)hi);   /* data: no cache flush needed */
     if (c->minss_photo && c->minss_flash) { put16(T_FLASH1, (u16)tv); put16(T_FLASH2, (u16)tv); }
     if (c->minss_photo) p_code_patch(C_OFS76, n_ofs76, 4);              /* fixed user value: ignore 1/f offset */
-    if (vhi != 0x500) { enc_movw(b, 8, (u32)(u16)vhi); p_code_patch(C_MOVHI, b, 4); }
+    if (vhi != 0x500) { enc_movw(b, MOVHI_RD, (u32)(u16)vhi); p_code_patch(C_MOVHI, b, 4); }
     g_on = 1;
     return 0;
 }

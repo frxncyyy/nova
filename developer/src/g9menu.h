@@ -12,6 +12,7 @@
  * Fn table's RAM working copy only (never U 0x400df..), dispatched by native.c's Fn hook (0x217e3a) -> g9p_fn_code(). */
 #define G9P_FN_CODE_A 0x63
 #define G9P_FN_CODE_B 0x64
+#define G9P_FN_FALSE_COLOUR 0x7f1        /* G80: NOVA Fn "False colour" toggle (handled in g9menu.c / feat.c) */
 #define G9P_FN_OPEN_NOVA 0x7f0           /* slim: NOVA Fn function "Open NOVA" (handled in g9menu.c, never passed to g9_fn_run) */
 #define G9P_FN_N 28                      /* entries of the NOVA Fn function list (0 None .. 27 Open NOVA) */
 void nova_request_open(void);           /* fw.c: open NOVA's menu from any task (only flags NOVA's task) */

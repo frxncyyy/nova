@@ -18,6 +18,13 @@
 #define G_TBL          (G_BLOCK + 0xc)
 #define G_SAVE         0x28u          /* bytes saved/restored (= what 0x215e8e saves) */
 
+#ifdef NOVA_G80
+/* port13: G80 menu tables are .data at RAM 0x1d40000..0x1d50000 (menu_twin); an address outside is a v1.2 row with no
+ * G80 twin (mkg80 leaves it unchanged) and is never read. Written as a shift so mkg80 does not treat it as an address. */
+#define G80_ROW_OK(a) ((a) >= (0x1d4u << 16) && (a) < (0x1d5u << 16))
+#else
+#define G80_ROW_OK(a) 1
+#endif
 static u32 page_table(int pidx)
 {
     switch (pidx) { case 0: return 0x01d20ab4u; case 9: return 0x01d21f84u; case 1: return 0x01d23ad4u;
@@ -65,6 +72,9 @@ static const struct { u32 row; u16 id; u8 type; u32 sub; } nm_rowsig[] = {
     {0x01d20ab4u, 0x032, 1, 0}, {0x01d21f84u, 0x032, 1, 0}, {0x01d23ad4u, 0x0d3, 1, 0x01d23c6cu},
     {0x01d22fa4u, 0x0cf, 1, 0}, {0x01d22c74u, 0x015, 1, 0}};
 static int nm_ok = -1;
+#ifdef NOVA_G80
+volatile u32 nm_g80_val[NM_ITEM_COUNT];
+#endif
 int nm_init(void)
 {
     int bad = -1; u32 got = 0;
@@ -129,29 +139,121 @@ int nm_help(int i, char *b, int max) { if (i < 0 || i >= NM_ITEM_COUNT) return N
 int nm_available(int i, int which)
 {
     if (i < 0 || i >= NM_ITEM_COUNT || which < 0 || which > 1 || !nm_items[i].entry[which]) return -1;
+    if (!G80_ROW_OK(nm_items[i].entry[which])) return 0;          /* port13: row not mapped to G80: "removed" */
     return p_peek8(nm_items[i].entry[which] + 2);
+}
+/* ---------------- Rec Quality from the camera's own tables (any model)
+ * The static table's Rec Quality row (M:0x008) is the v1.2 quality list with icon glyphs, and its sub-list address is a
+ * menu-item list, not the quality list: on the G80 every value was filtered out, and the G80's ids mean other modes
+ * (G80 = GX80 + 5 for the hidden ones, 0x14 = FHD 30p 20M ...). So the values come from the camera at run time:
+ *   - the MP4/AVCHD quality list QL (rows {u16 id, u8, u8, u32}, 0xffff end; ids | 0x80 are the 0x80 variants, skipped),
+ *   - kept only if the camera's quality validator (v1.2 0x3677b0, G80 0x2e410c, code twin 1.00) accepts the id: it
+ *     checks the current Rec Format and system frequency exactly as the camera menu does,
+ *   - labelled from the quality record (0x20-byte rows {id, format, size, fps code, progressive, Mbps, gop, type}, end
+ *     id 0x67; found by the record lookup 0x29467e): "FHD 60p 28M", "4K 30p 100M", "FHD 60i 17M".
+ * Unlisted (type 2) records never enter the list; a current hidden quality (NOVA's Hidden quality) still gets a label. */
+#ifdef NOVA_G80
+#define NM_QL_DYN   1
+#define NM_QL_LIST  ((0x1d40feu << 4) | 0x8u)
+#define NM_QL_REC   ((0x1d9977u << 4) | 0x4u)
+#define NM_QL_VALID ((0x2e410u << 4) | 0xcu)
+#define NM_QL_SET   ((0x334adu << 4) | 0x8u)     /* the camera's quality setter (twin of v1.2 0x36c134, 1.00) */
+#else
+#define NM_QL_DYN   0                              /* GX80: same code with the v1.2 addresses, off until tested on a GX80 */
+#define NM_QL_LIST  0x01d2100cu
+#define NM_QL_REC   0x01d790e4u
+#define NM_QL_VALID 0x003677b0u
+#define NM_QL_SET   0x0036c134u
+#endif
+#define NM_QL_ITEM  0x008                          /* M:0x008 Rec Quality */
+#define NM_QL_MAX   24
+static nm_value ql_v[NM_QL_MAX + 1]; static char ql_t[NM_QL_MAX + 1][24]; static int ql_n = -1; static u32 ql_t0;
+static int ql_item(int i) { return NM_QL_DYN && i >= 0 && i < NM_ITEM_COUNT && nm_items[i].id == NM_QL_ITEM && !nm_items[i].play; }
+static u32 ql_rec(u32 id)
+{
+    u32 a = NM_QL_REC;
+    for (int k = 0; k < 160; k++, a += 0x20) { u32 x = p_peek32(a); if (x == 0x67) break; if (x == (id & 0x7f)) return a; }
+    return 0;
+}
+static char *ql_cat(char *d, const char *s) { while (*s) *d++ = *s++; *d = 0; return d; }
+static int ql_label(u32 id, char *b)               /* 0 ok, -1 no record */
+{
+    static const char *const SZ[8] = { "?", "VGA", "?", "HD", "FHD", "4K", "C4K", "?" };
+    static const char *const FP[6] = { "24", "24", "25", "30", "50", "60" };
+    u32 r = ql_rec(id); if (!r) return -1;
+    u32 sz = p_peek32(r + 8), fp = p_peek32(r + 12), prog = p_peek32(r + 16), mb = p_peek32(r + 20), gop = p_peek32(r + 24), ty = p_peek32(r + 28);
+    char *q = ql_cat(b, SZ[sz & 7]); *q++ = ' ';
+    q = ql_cat(q, fp < 6 ? FP[fp] : "?"); *q++ = !prog && fp >= 4 && fp <= 5 ? 'i' : 'p'; *q++ = ' ';
+    if (ty == 2) {                                 /* unlisted (NOVA Hidden quality): the record's Mbps is not what is
+                                                      recorded (G80: 200M ALL-I records ~93 Mbps at 60p), so no number */
+        const char *vq_label(u32 id); const char *nv = vq_label(id);           /* NOVA's own name: the measured bitrate */
+        if (nv) { q = ql_cat(b, nv); ql_cat(q, " *"); return 0; }
+        q--; *q = 0; if (!gop && mb >= 100) q = ql_cat(q, " ALL-I"); ql_cat(q, " *"); return 0; }
+    if (mb >= 100) *q++ = (char)('0' + mb / 100 % 10);
+    if (mb >= 10) *q++ = (char)('0' + mb / 10 % 10);
+    *q++ = (char)('0' + mb % 10); *q++ = 'M'; *q = 0;
+    if (!gop && mb >= 100) ql_cat(q, " ALL-I");
+    return 0;
+}
+static void ql_build(void)
+{
+    u32 now = p_ticks();
+    if (ql_n >= 0 && now - ql_t0 < 500u) return;
+    ql_t0 = now; ql_n = 0;
+    if (!fw_ok()) return;
+    u32 a = NM_QL_LIST;
+    for (int k = 0; k < 40 && ql_n < NM_QL_MAX; k++, a += 8) {
+        u32 id = p_peek16(a); if (id == 0xffff) break;
+        if (id & 0x80) continue;
+        u32 r = ql_rec(id); if (!r || p_peek32(r + 28) == 2) continue;
+        if (!p_call(NM_QL_VALID | 1, id, 0, 0, 0)) continue;                  /* not for this Rec Format / frequency */
+        if (ql_label(id, ql_t[ql_n]) < 0) continue;
+        nm_value *x = &ql_v[ql_n]; x->value = (u16)id; x->label_sid = x->glyph = x->help_sid = x->raw = 0xffff; x->text = ql_t[ql_n]; ql_n++;
+    }
 }
 int nm_value_available(int i, u16 v)
 {
     if (i < 0 || i >= NM_ITEM_COUNT) return -1;
+    if (ql_item(i)) { ql_build(); for (int k = 0; k < ql_n; k++) if (ql_v[k].value == v) return NM_ST_ENABLED; return -3; }
     u32 a = nm_items[i].sub[0];
     if (!a) return -1;
+    if (!G80_ROW_OK(a)) return -2;                                     /* port13: value table not mapped to G80 */
     for (int k = 0; k < 64; k++, a += 8) {
         u16 x = p_peek16(a);
         if (x == 0xffff) break;
         if (x == v) return p_peek8(a + 2);
     }
+#ifdef NOVA_G80
+    return -3;                                  /* port13: value not in the G80 camera's own table (option the G80 lacks) */
+#else
     return -1;
+#endif
+}
+int nm_value_dynamic(int i) { return ql_item(i); }
+int nm_value_count(int i)
+{
+    if (i < 0 || i >= NM_ITEM_COUNT) return 0;
+    if (ql_item(i)) { ql_build(); return ql_n; }
+    return nm_items[i].val_count;
 }
 const nm_value *nm_value_info(int i, u16 v)
 {
     if (i < 0 || i >= NM_ITEM_COUNT) return 0;
+    if (ql_item(i)) {
+        ql_build();
+        for (int k = 0; k < ql_n; k++) if (ql_v[k].value == v) return &ql_v[k];
+        nm_value *x = &ql_v[NM_QL_MAX];                                          /* the current value is not in the list */
+        if (x->value != v || !x->text) { if (ql_label(v, ql_t[NM_QL_MAX]) < 0) return 0;
+            x->value = v; x->label_sid = x->glyph = x->help_sid = x->raw = 0xffff; x->text = ql_t[NM_QL_MAX]; }
+        return x;
+    }
     const nm_item *it = &nm_items[i];
     for (int k = 0; k < it->val_count; k++) if (nm_values[it->val_first + k].value == v) return &nm_values[it->val_first + k];
     return 0;
 }
 const nm_value *nm_value_at(int i, int k)   /* added by eveS9UI */
 {
+    if (ql_item(i)) { ql_build(); return k >= 0 && k < ql_n ? &ql_v[k] : 0; }
     if (i < 0 || i >= NM_ITEM_COUNT || k < 0 || k >= nm_items[i].val_count) return 0;
     return &nm_values[nm_items[i].val_first + k];
 }
@@ -159,6 +261,16 @@ int nm_get(int i)
 {
     if (i < 0 || i >= NM_ITEM_COUNT) return -1;
     const nm_item *it = &nm_items[i];
+#ifdef NOVA_G80
+    /* port13 G80: every value through the firmware's own menu_value(kind, id) (live 0xa3008e): kinds 0/2/3/MP share
+     * value_by_id(id), kind 1 is Playback; the G80 kind table lost one entry (v1.2 MP 7 = G80 6). No settings-struct
+     * offsets needed. nm_g80_val[i] = last value | 0x10000 (read over USB to check against the camera's menu). */
+    if (it->get_mode == NM_G_NONE || !fw_ok()) return -1;
+    { u32 kind = it->pb1_kind == NM_PB1_MP ? 6u : it->pb1_kind;
+      u32 v = p_call(FW_VAL_GET | 1, kind, it->id, 0, 0) & 0xffff;
+      nm_g80_val[i] = v | 0x10000u;
+      return v == 0xffff ? -1 : (int)v; }
+#endif
     if (it->get_mode == NM_G_FIELD) return (p_peek8(it->get_addr) & it->get_mask) >> it->get_shift;
     if (it->get_mode == NM_G_MAP) {
         u32 raw = p_peek8(it->get_addr) & it->get_mask;
@@ -212,7 +324,7 @@ int nm_value_opens_screen(int i, u16 v)
  * are saved and restored around it so that a firmware menu that is really open keeps its own page / cursor. */
 enum { JOB_SET = 1, JOB_OPEN = 2 };
 enum { PD_IDLE = 0, PD_QUEUED, PD_DONE };
-static struct { volatile u32 seq; u32 t0; int item; u16 value; volatile u8 state; u8 reason; u8 opens; u32 fwret; int got, app1; } pend;
+static struct { volatile u32 seq; u32 t0; int item; u16 value; volatile u8 state; u8 reason; u8 opens; u32 fwret; int got, app1; u32 tdone; } pend;
 static u32 pend_seq;
 static u32 nm__job(u32 opx, u32 i, u32 v, u32 seq)
 {
@@ -227,7 +339,9 @@ static u32 nm__job(u32 opx, u32 i, u32 v, u32 seq)
     u32 r;
     if (op == JOB_SET) {
         p_poke16(G_VAL, (u16)v); p_poke8(G_LEVEL, 2);
-        r = p_call(l2_handler(pidx) | 1, 0, 0, 0, 0);
+        if (ql_item((int)i)) { extern void vq_release(void); vq_release(); r = p_call(NM_QL_SET | 1, v, 0, 0, 0); }   /* Rec Quality: the camera's
+                                       quality setter (what its menu commit ends in); the row's level-2 handler only opens the info screen */
+        else r = p_call(l2_handler(pidx) | 1, 0, 0, 0, 0);
         u16 app1 = p_peek16(FW_APP_ID);
         int opened = app1 != app0;
         /* a screen opened by the commit (HDR SET, C1..C3 ...) saved this context (0x215e8e) for its own return path:
@@ -268,10 +382,11 @@ int nm_set(int i, u16 v)
     if (st != NM_ST_ENABLED) return refuse(NM_OP_SET, i, v, NM_R_ROW, NM_E_UNAVAIL, 0, st);
     int vs = nm_value_available(i, v);
     if (vs >= 0 && vs != NM_ST_ENABLED) return refuse(NM_OP_SET, i, v, NM_R_VSTATE, NM_E_UNAVAIL, 0, vs);
+    if (vs < -1) return refuse(NM_OP_SET, i, v, NM_R_VSTATE, NM_E_UNAVAIL, 0, (u32)vs);   /* port13 G80: unmapped table / no such value */
     if (p_recording()) return refuse(NM_OP_SET, i, v, NM_R_REC, NM_E_BUSY, 0, 0);
     if (!fw_ok()) return refuse(NM_OP_SET, i, v, NM_R_SIG, NM_E_UI, 0, 0);
     u32 seq = ++pend_seq; if (!seq) seq = ++pend_seq;
-    pend.state = PD_IDLE; pend.seq = seq; pend.item = i; pend.value = v; pend.opens = (u8)nm_value_opens_screen(i, v); pend.t0 = p_ticks();
+    pend.state = PD_IDLE; pend.tdone = 0; pend.seq = seq; pend.item = i; pend.value = v; pend.opens = (u8)nm_value_opens_screen(i, v); pend.t0 = p_ticks();
     pend.state = PD_QUEUED; __asm volatile("dmb ish" ::: "memory");     /* before queueing: the UI task may run the job at once */
     int t = queue(NM_OP_SET, i, v, (u32)nm__job | 1, JOB_SET | (pend.opens ? 0x100u : 0), (u32)i, v, seq);
     if (t < 0) { pend.seq = 0; pend.state = PD_IDLE; return t; }
@@ -287,6 +402,18 @@ int nm_poll(int *item)
         return refuse(NM_OP_POLL, pend.item, pend.value, NM_R_TIMEOUT, NM_E_UI, ui_jobs_done(), ui_hook_active());
     }
     if (pend.state != PD_DONE) return 0;
+#ifdef NOVA_G80
+    /* port13 G80: the commit lands a moment after the page handler returns (live: Metering Spot -> Multiple read back Spot
+     * in the job, Multiple at the next set), so a "not taken" from the job is re-checked here for up to 600 ms */
+    if (pend.reason == NM_R_NOTAKE) {
+        if (!pend.tdone) pend.tdone = p_ticks() | 1;
+        int g = nm_get(pend.item);
+        if (g == (int)pend.value) { pend.reason = NM_R_OK; pend.got = g; nm_note(NM_OP_POLL, pend.item, pend.value, 0, p_ticks() - pend.tdone, g); }
+        else if (p_ticks() - pend.tdone < 600u) return 0;
+        else pend.got = g;
+    }
+    pend.tdone = 0;
+#endif
     pend.state = PD_IDLE;
     if (pend.reason == NM_R_SCREEN) { last_reason = NM_R_SCREEN; return NM_E_SCREEN; }
     if (pend.reason) { nm_diag.refusals++; last_reason = pend.reason; nm_diag.last_reason = pend.reason; return NM_E_UI; }

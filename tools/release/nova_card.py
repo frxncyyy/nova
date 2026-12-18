@@ -47,8 +47,8 @@ BACKUP_DIR = "NOVA-backup"
 REMOVED_DIR = "NOVA-removed"
 LUTS_DIR = "LUTS"
 # Names NOVA uses on the card root (besides what a manifest lists).
-KNOWN_NOVA_FILES = [PAYLOAD, "NOVA12.BIN", "NOVA13.BIN", "NOVALUTS.BIN", "THEME2UI.BIN", "THEMEDCW.BIN", "NOVALANG.BIN", SETTINGS,
-                    MANIFEST_NAME]
+KNOWN_NOVA_FILES = [PAYLOAD, "NOVA12.BIN", "NOVA13.BIN", "NOVAG80.BIN", "NOVALUTS.BIN", "THEME2UI.BIN", "THEMEDCW.BIN",
+                    "NOVALANG.BIN", SETTINGS, MANIFEST_NAME]
 NOVA_CREATED_RE = re.compile(r"^(NOVA\.CFG|NOVACS\d\d\.BIN)$", re.IGNORECASE)
 NAME_83_RE = re.compile(r"^[A-Z0-9_~!#$%&'()@^{}-]{1,8}(\.[A-Z0-9_~!#$%&'()@^{}-]{1,3})?$")
 SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$")

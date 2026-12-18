@@ -35,7 +35,10 @@ or `1.0.0-rc.1`. Raise `--api-level` whenever the payload needs a newer loader o
 - [ ] Record the tag, the build command and the SHA-256 in the release notes.
 
 ## 5. Publish
-- [ ] Upload `NOVA-X.Y.Z.zip`, `NOVA-X.Y.Z.zip.sha256`, `nova_card.py` and `README.md`.
+- [ ] Upload the zip with `python tools/release/publish_github.py X.Y.Z` (creates or updates the release for tag
+      `vX.Y.Z` and fails unless `NOVA-X.Y.Z.zip` and its `.sha256` are really on the page). **A release without the
+      zip has no NOVA in it**: the zips are not in git, so source users get the installer but nothing for the card.
+      Also attach `nova_card.py` and `README.md` if wanted.
 - [ ] Put the SHA-256 in the release notes and the changelog, so users can compare it.
 - [ ] Build and publish the installers that carry this release: [developer/INSTALLER.md §15](../../developer/INSTALLER.md#15-releasing-the-installers) (four archives + `SHA256SUMS`).
 - [ ] Announce; link `docs/installation-first-time.md` for new users.

@@ -14,7 +14,11 @@ int pstyle_refresh(void)
 int pstyle_refresh_pending(void) { return p_peek32(PS_REQUEST) != 0; }
 
 /* ================= current style ================= */
+#ifdef NOVA_G80
+int pstyle_current(void) { return p_peek8(PS_UI_STATE + 0x3fc); }   /* port13 G80: S2 +0x78 (0 -> 4 seen live on L.Monochrome, 14 Dec) */
+#else
 int pstyle_current(void) { return p_peek8(PS_UI_STATE + 0x384); }
+#endif
 int pstyle_base(void)    { return p_peek8(PS_SETTINGS + 0x29); }
 int pstyle_iso_variant(void)
 {

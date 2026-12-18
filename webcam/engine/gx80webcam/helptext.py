@@ -93,6 +93,8 @@ def obs_help(platform: str | None = None, have_pyvirtualcam: bool = False, port:
            "  2. In OBS: Sources > + > Media Source, untick 'Local File', Input: %s," % url,
            "     Input Format: mpjpeg  (or: Browser Source with that URL, 1280x720).",
            "  3. Click 'Start Virtual Camera' in OBS. Apps then see 'OBS Virtual Camera'.",
+           "  Picture + camera microphone (G80): Browser source with URL %sobs , tick 'Control audio via OBS'." % url,
+           "     Sound delay: add ?delay=100 (ms) to the URL, or Advanced Audio Properties > Sync Offset.",
            "  (Route B cannot be used together with route A.)"]
     return "\n".join(direct + [""] + via)
 

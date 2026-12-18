@@ -29,7 +29,7 @@
 #include "plat.h"
 
 #define HUD_PX(r, g, b, a) (((u32)(r) << 24) | ((u32)(g) << 16) | ((u32)(b) << 8) | (u32)(a))
-#define HUD_MAX       120        /* elements (guide lines, darkening tiles and safe-area lines are many small elements) */
+#define HUD_MAX       160        /* elements (guide lines, darkening tiles and safe-area lines are many small elements) */
 #define HUD_ALIGN     4          /* px: x and w multiples of 4. Correctness does not need cache-line alignment (the GPU
                                     never writes a buffer while NOVA does, §1.6); use multiples of 16 for speed */
 #define HUD_MAX_AREA  (64 * 1024) /* px per element (sprite memory is NOVA's: w*h*4 bytes per sprite buffer) */
@@ -66,6 +66,13 @@ struct hud_elem {
     u32 yield_until;                      /* a native element covers the rect: do not draw before this tick */
     u32 n_yield;                          /* statistics */
     u32 solid;                            /* build 2: != 0 = the element is this one colour (no sprite read) */
+    u32 force;                            /* 1 = draw over native pixels (no yield): the 4 px recording frame; the G80
+                                             draws translucent info panels up to the screen edges */
+#ifdef NOVA_G80
+    u32 dimk;                             /* != 0: no sprite; darken the native pixels in the rect to dimk/256 (empty
+                                             pixels get a translucent box), undone on erase; only over native pixels */
+    u32 over;                             /* 1 = only where a native element is shown (rect not empty) */
+#endif
 };
 
 typedef struct {

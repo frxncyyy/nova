@@ -1,0 +1,4 @@
+gx80_v13	g80	method	tier
+0x966cf0	0x9b309c	postboot:cg1	speculative
+0xa2ff2c	0xa0f2f6	postboot:gap	speculative
+0xed9188	0xedbdf2	postboot:bsim_lo	speculative

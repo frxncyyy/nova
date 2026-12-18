@@ -35,7 +35,7 @@ class TestCLI(unittest.TestCase):
     def test_check_unknown_version_exit_code(self):
         r = run_cli("check", "--simulate", "v11")
         self.assertEqual(r.returncode, 3)
-        self.assertIn("official firmware 1.3", r.stdout)
+        self.assertIn("latest official firmware", r.stdout)
 
     def test_check_v13(self):
         r = run_cli("check", "--simulate", "stock,fw=v1.3")

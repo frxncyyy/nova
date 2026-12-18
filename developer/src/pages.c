@@ -147,6 +147,11 @@ static const char *inf_variant(item *it)
 }
 static void grain_changed(item *it) { (void)it; feat_grain_changed(); menu_toast(feat_status(), 1400); }
 static const char *const GRAINS[] = {"Film default", "Off", "Low", "Standard", "High"};
+#ifdef NOVA_G80
+#define GRAIN_HELP "JPEG photos only (RAW untouched), through the camera's Rough Monochrome grain stage, in colour. Try single shots first: long bursts may drop it; Exif may say Rough Monochrome"
+#else
+#define GRAIN_HELP "JPEG photos only (RAW untouched), through the camera's Rough Monochrome grain stage; type Lumix replaces its output by NOVA's Lumix grain. Try single shots first: long bursts may drop it; Exif may say Rough Monochrome"
+#endif
 static const char *const GTYPE[] = {"Lumix", "Rough"};      /* G9G */
 static const char *const TEXT4[] = {"Off", "Low", "Standard", "High"};
 static item it_looks[] = {
@@ -164,8 +169,10 @@ static item it_looks[] = {
  {"Tone tuner", IT_SUB, FL_NEW, IC_SHOW_CHART, 0, 0,0, 0,0,0,0, 0, &pg_tone, "Contrast, shadows, highlights and levels on any style", 0},
  {"Colour mixer", IT_SUB, FL_NEW, IC_PALETTE, 0, 0,0, 0,0,0,0, 0, &pg_mix, "Saturation and hue for eight colour bands", 0},
  {"Grain and texture", IT_HEADER, 0, -1, 0,0,0,0,0,0,0,0,0,0,0},
- {"Grain (photos)", IT_CHOICE, FL_EXP, IC_TEXTURE, &cfg.grain, GRAINS, N(GRAINS), 0,0,0,0, grain_changed, 0, "JPEG photos only (RAW untouched), through the camera's Rough Monochrome grain stage; type Lumix replaces its output by NOVA's Lumix grain. Try single shots first: long bursts may drop it; Exif may say Rough Monochrome", 0},
+ {"Grain (photos)", IT_CHOICE, FL_EXP, IC_TEXTURE, &cfg.grain, GRAINS, N(GRAINS), 0,0,0,0, grain_changed, 0, GRAIN_HELP, 0},
+#ifndef NOVA_G80   /* port13 G80: Rough grain only (the G80 grain never passes the blend call Lumix grain replaces) */
  {"Grain type", IT_CHOICE, FL_EXP, IC_TEXTURE, &cfg.grain_type, GTYPE, N(GTYPE), 0,0,0,0, grain_changed, 0, "Lumix: Panasonic's Grain Effect computed by NOVA (fine, mid-tone grain, luma only), adds ~0.7-1.1 s per JPEG (estimate). Bursts and shots under 1.5 s apart get Rough instead. Not yet tried on the camera", 0},   /* G9G */
+#endif
  {"Texture (video / live)", IT_CHOICE, FL_EXP, IC_SCIENCE, &cfg.texture, TEXT4, N(TEXT4), 0,0,0,0, engine_changed, 0, "Not film grain: less noise reduction, more detail, so the sensor's own noise shows (stronger at high ISO). Subtle on the LCD: judge it on the file", 0},
  {"Options", IT_HEADER, 0, -1, 0,0,0,0,0,0,0,0,0,0,0},
  {"Look colour", IT_TOGGLE, FL_EXP, IC_GRADIENT, &cfg.look_colour, 0,0, 0,0,0,0, look_changed, 0, "Also apply the look's colour response, not only its tone", 0},
@@ -175,10 +182,32 @@ static const char *const BR4K[] = {"Camera (100)", "125 Mbps", "150 Mbps", "200 
 static const char *const GATE[] = {"Off", "4:3 24p"};   /* [video-fix 6] owner: one option only; 30p and 16:9 removed */
 static void assist_changed2(item *it) { (void)it; feat_apply_assist(); }
 static void video_changed(item *it) { (void)it; feat_apply_video(); menu_toast(feat_status(), 2000); }
+#ifdef NOVA_G80
+/* port13 G80: real bitrates. The quality records say 200/100/50M, but the rate-control record of each mode caps the frame
+ * size (206249 / 103124 / 47999 B, the same at every frame rate): measured 12 Dec 2026 FHD 60p ALL-I 93 Mbps, FHD 30p ALL-I
+ * 41..51 Mbps (all frames I). The other values are that cap x fps. */
+static const char *const VQN[] = {"Camera menu", "FHD 60p ALL-I ~100M", "FHD 30p ALL-I ~50M", "FHD 24p ALL-I ~40M", "FHD 60p ~100M", "FHD 30p ~95M", "FHD 24p ~90M", "FHD 60p ~50M", "FHD 30p ~50M"};   /* long-GOP: measured on the G80, 12 Dec 2026 (detailed moving scene) */
+#else
 static const char *const VQN[] = {"Camera menu", "FHD 60p 200M ALL-I", "FHD 30p 200M ALL-I", "FHD 24p 200M ALL-I", "FHD 60p 100M", "FHD 30p 100M", "FHD 24p 100M", "FHD 60p 50M", "FHD 30p 50M"};   /* b28: HD 720 60p removed (AVCHD id) */
+#endif
+const char *vq_label(u32 id) { int vq_index_of(u32 id); int k = vq_index_of(id); return k > 0 && k < (int)N(VQN) ? VQN[k] : 0; }   /* S9 Rec Quality: the Hidden quality name (measured bitrate on G80) */
 static const char *const C24[] = {"Off", "24.00p (crop)", "23.98p full width", "24.00p full width"};
 static void sscan_changed(item *it) { (void)it; feat_apply_sscan(); menu_toast(feat_status(), 1800); }
+#ifdef NOVA_G80
+/* presets: 50 Hz mains (EU) lights flicker at 100 Hz, 60 Hz mains (US) at 120 Hz */
+static const char *const SSPRE[] = {"Custom", "100 Hz", "50 Hz", "120 Hz", "60 Hz"};
+static const int SSPRE_HZ[] = {0, 10000, 5000, 12000, 6000};
+static int ss_preset;
+static void ss_preset_sync(void) { ss_preset = 0; for (int i = 1; i < (int)N(SSPRE_HZ); i++) if (cfg.sscan_hz == SSPRE_HZ[i]) ss_preset = i; }
+static void ss_preset_changed(item *it) { (void)it; if (ss_preset > 0) { cfg.sscan_hz = SSPRE_HZ[ss_preset]; if (cfg.sscan) feat_apply_sscan(); } }
+static void sscan_hz_changed(item *it) { (void)it; ss_preset_sync(); if (cfg.sscan) feat_apply_sscan(); }
+static const char *inf_sspre(item *it) { (void)it; ss_preset_sync(); return SSPRE[ss_preset]; }
+#define SS_HELP "Creative Video S / M: shutter 1/frequency, so lights and screens do not band; the camera keeps showing its own Tv. " \
+    "50 Hz mains (EU): 100 or 50 Hz. 60 Hz mains (US): 120 or 60 Hz. 1080 30p / 60p expose 1/60 at most: use 100 or 120 Hz there"
+#else
 static void sscan_hz_changed(item *it) { (void)it; if (cfg.sscan) feat_apply_sscan(); }
+#define SS_HELP "Creative Video mode: shutter 1/frequency to remove banding from screens and lights; the camera keeps showing its Tv"
+#endif
 static const char *inf_sshz(item *it) { (void)it; static char b[20]; b[0] = 0; char *p = b + fmt_int(b, cfg.sscan_hz / 100); *p++ = '.'; *p++ = (char)('0' + cfg.sscan_hz / 10 % 10); *p++ = (char)('0' + cfg.sscan_hz % 10); *p = 0; s_cat(p, " Hz"); return b; }
 extern int og_uv; void og_uv_changed(void);
 static void uv_changed(item *it) { (void)it; og_uv_changed(); }
@@ -190,7 +219,10 @@ static item it_video[] = {
  {"4K 24p", IT_CHOICE, FL_EXP, IC_MOVIE_FILTER, &cfg.c24, C24, N(C24), 0,0,0,0, video_changed, 0, "Set Rec Quality 4K 24p first. 24.00p crop, or 23.98/24.00p full width (Aspect Ratio 16:9). Not with Open gate / Hidden quality", 0},
  {"Ultraviolet", IT_TOGGLE, FL_EXP, IC_VIGNETTE, &og_uv, 0,0, 0,0,0,0, uv_changed, 0, "Full-sensor open gate only: swaps the sensor's colour phase for a purple dream look", 0},
  {"Synchro Scan", IT_HEADER, 0, -1, 0,0,0,0,0,0,0,0,0,0,0},
- {"Synchro Scan", IT_TOGGLE, FL_EXP, IC_SHUTTER_SPEED, &cfg.sscan, 0,0, 0,0,0,0, sscan_changed, 0, "Creative Video mode: shutter 1/frequency to remove banding from screens and lights; the camera keeps showing its Tv", 0},
+ {"Synchro Scan", IT_TOGGLE, FL_EXP, IC_SHUTTER_SPEED, &cfg.sscan, 0,0, 0,0,0,0, sscan_changed, 0, SS_HELP, 0},
+#ifdef NOVA_G80
+ {"Preset", IT_CHOICE, FL_EXP, IC_SHUTTER_SPEED, &ss_preset, SSPRE, N(SSPRE), 0,0,0,0, ss_preset_changed, 0, "One step to the usual frequencies. 50 Hz mains (EU): 100 Hz, or 50 Hz in 4K 24p / 25p. 60 Hz mains (US): 120 Hz, or 60 Hz. With Smooth ISO the shutter wheel is exposure compensation and the display stays at 1/frequency", inf_sspre},
+#endif
  {"Frequency", IT_INT, FL_EXP, IC_TUNE, &cfg.sscan_hz, 0,0, 2400,100000,10,0, sscan_hz_changed, 0, "0.1 Hz steps. Peek (DISP.) and turn the dial to tune it while watching the picture", inf_sshz},
  {"Audio", IT_HEADER, 0, -1, 0,0,0,0,0,0,0,0,0,0,0},
  {"Auto level control off", IT_TOGGLE, FL_EXP, IC_MIC, &cfg.alc_off, 0,0, 0,0,0,0, assist_changed2, 0, "Fixed microphone gain: no pumping, but watch for clipping", 0},
@@ -204,8 +236,24 @@ static item it_over[] = {
  {"Safe area", IT_CHOICE, FL_NEW, IC_CROP_FREE, &cfg.safe, SAFE, N(SAFE), 0,0,0,0, 0, 0, "Broadcast safe-area frame inside the picture (thirds and centre mark: use the camera's Guide Line / Center Marker)", 0},
 };
 static void ecm_changed(item *it) { (void)it; feat_apply_ecm(); menu_toast(feat_status(), 1600); }
+#ifdef NOVA_G80
+extern int sg_menu_on;
+static const char *const SGMODE[] = {"Off", "Auto", "Manual"};
+static const char *const SGGLIDE[] = {"0.25 s", "0.5 s", "1 s", "2 s", "4 s", "8 s"};
+int sg_glide = 2;                                            /* NOVA.CFG smooth_glide */
+extern int sg_ec_rev;
+static const char *const SGDIR[] = {"Like the shutter", "Reversed"};
+static const char *const SGECR[] = {"1 EV", "2 EV", "3 EV", "4 EV", "5 EV"};
+int sg_ecrange = 2;                                          /* NOVA.CFG smooth_ecmax */
+#endif
 static item it_expo[] = {
  {"Exposure comp. in M", IT_TOGGLE, FL_EXP, IC_EXPOSURE, &cfg.ecm, 0,0, 0,0,0,0, ecm_changed, 0, "Lets the camera's own exposure compensation work in M (useful with Auto ISO)", 0},
+#ifdef NOVA_G80
+ {"Smooth ISO (Creative Video M)", IT_CHOICE, FL_EXP, IC_EXPOSURE, &sg_menu_on, SGMODE, N(SGMODE), 0,0,0,0, 0, 0, "Auto: NOVA moves the gain in tiny steps to hold the exposure (ISO 200 up to ISO Auto max. (video), at most 6400); the NOVA readout shows the real ISO, the camera's ISO stays your setting. Manual: your ISO plus exposure compensation, every click a smooth transition instead of a jump. Exposure comp. in M sets the EC. With Synchro Scan on, the shutter wheel adds EC (1/3 EV a click) and the shutter display stays at 1/hz", 0},
+ {"Shutter wheel EC direction", IT_CHOICE, FL_EXP, IC_TUNE, &sg_ec_rev, SGDIR, N(SGDIR), 0,0,0,0, 0, 0, "With Synchro Scan on, the shutter wheel is exposure compensation. Like the shutter: slower = brighter. Reversed: match a camera set to turn the other way for EC", 0},
+ {"Shutter wheel EC range", IT_CHOICE, FL_EXP, IC_TUNE, &sg_ecrange, SGECR, N(SGECR), 0,0,0,0, 0, 0, "With Synchro Scan on: how far the shutter wheel's EC goes either way. The wheel is put back to 1/hz after every click, so its 1/30 end no longer limits it", 0},
+ {"Transition time (Manual)", IT_CHOICE, FL_EXP, IC_TUNE, &sg_glide, SGGLIDE, N(SGGLIDE), 0,0,0,0, 0, 0, "Smooth ISO Manual: how long one exposure change takes (soft start and stop, like AE transition speed on cine cameras). Clicks during a transition join the same curve", 0},
+#endif
  G9P_EXPO_ITEMS,   /* G9P */
 };
 static item it_focus[] = {
@@ -259,7 +307,11 @@ static item it_tools[] = {
  G9P_TOOLS_ITEMS,   /* G9P */
 };
 static const char *inf_shots(item *it) { (void)it; static char b[16]; fmt_int(b, (int)p_peek32(0x41e04)); return b; }
+#ifdef NOVA_G80
+static const char *inf_fw(item *it) { (void)it; return "G80 port + loader v6"; }
+#else
 static const char *inf_fw(item *it) { (void)it; return "1.2 + loader v6"; }
+#endif
 static const char *inf_ver(item *it) { (void)it; return NOVA_VERSION; }
 static item it_about[] = {
  {"NOVA", IT_INFO, 0, IC_AUTO_AWESOME, 0, 0,0, 0,0,0,0, 0, 0, "Runs from the SD card, in RAM only. Battery out = gone.", inf_ver},

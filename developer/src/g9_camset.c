@@ -115,6 +115,11 @@ static int sig_ok(void)
 /* ---- contract ----------------------------------------------------------------------------------------------------- */
 int g9cs_init(void)
 {
+#ifdef NOVA_G80
+    return inited = G9P_ERR_VERSION;   /* port13 G80: restore writes the settings block (0x40000.., saved to flash) in the GX80
+                                          layout, and the signature guards were rewritten from the G80 image at sites that are
+                                          not verified twins (audit_calls: 0xbe56e -> 0xbf806 4/8): off until ported */
+#endif
     if (!same_mem(FW_CS_COPIER, sig_copier, 16) || !same_mem(FW_RELOAD, sig_reload, 8) || !same_mem(FW_UTILIZE, sig_utilize, 48)
         || !same_mem(FW_MODE_REINIT, sig_reinit, 16) || !same_mem(FW_APPSTATE, sig_appstate, 12)) return inited = G9P_ERR_VERSION;
     if (p_peek16(U_BASE + 2) != 0x6150 || p_peek16(U_BASE + 4) != 0x616e) return inited = G9P_ERR_VERSION;   /* "Pana" */

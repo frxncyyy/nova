@@ -24,10 +24,17 @@ int spring_step(spring *s, int target, int dt, int hz100, int zeta100)
 {
     int w = 6434 * hz100 / 100;                             /* 2 pi hz, 1/1024 */
     long long w2 = (long long)w * w; int dmp = 2 * zeta100 * w / 100;   /* 1/2^20, 1/1024 */
+    /* A long list asks for jumps of tens of thousands of 16.16 px: the integrator's int velocity cannot carry that
+     * (the acceleration term alone overflows), and the spring used to stop half way and stay there. Anything past
+     * 2,048 px starts from there instead: the cut is invisible at that speed, and no other spring is ever this far. */
+    if ((long long)target - s->x > (1 << 27)) { s->x = target - (1 << 27); s->v = 0; }
+    else if ((long long)target - s->x < -(1 << 27)) { s->x = target + (1 << 27); s->v = 0; }
     while (dt > 0) {
         int h = dt > 8 ? 8 : dt, hk = h * 65536 / 1000;      /* step in seconds, 1/65536 */
         long long a = ((w2 * (long long)(target - s->x)) >> 20) - (((long long)dmp * s->v) >> 10);
-        s->v += (int)((a * hk) >> 16);
+        long long dv = (a * hk) >> 16;
+        if (dv > (1 << 30)) dv = 1 << 30; else if (dv < -(1 << 30)) dv = -(1 << 30);
+        s->v += (int)dv;
         s->x += (int)(((long long)s->v * hk) >> 16);
         dt -= 8;
     }
@@ -193,12 +200,28 @@ void ui_pill_button(int x, int y, int w, int h, const char *label, int primary, 
 static char toast[80]; static u32 toast_t0, toast_len;
 void ui_toast_show(const char *m, u32 ms, u32 now) { int i = 0; while (m[i] && i < 78) { toast[i] = m[i]; i++; } toast[i] = 0; toast_t0 = now; toast_len = ms < 900 ? 900 : ms; }
 int ui_toast_active(u32 now) { return toast[0] && now - toast_t0 < toast_len; }
+/* split s at the space nearest its middle: a / b get the two halves (each < n bytes); 0 = no space found */
+int ui_split2(const char *s, char *a, char *b, int n)
+{
+    int len = 0, best = -1; while (s[len]) len++;
+    for (int i = 0; i < len; i++) if (s[i] == ' ' && (best < 0 || (i > len / 2 ? i - len / 2 : len / 2 - i) < (best > len / 2 ? best - len / 2 : len / 2 - best))) best = i;
+    if (best <= 0 || best >= n || len - best - 1 >= n) return 0;
+    for (int i = 0; i < best; i++) a[i] = s[i]; a[best] = 0;
+    int k = 0; for (int i = best + 1; i < len; i++) b[k++] = s[i]; b[k] = 0;
+    return 1;
+}
 int ui_toast_draw(u32 now)
 {
     if (!toast[0]) return 0;
     u32 t = now - toast_t0; if (t >= toast_len) return 0;
     int in = ease_out(clamp12((int)t, 180)), out = clamp12((int)(toast_len - t), 300), k = in * out >> 12, a = k * 255 >> 12;
     int w = g_textb_w(&F_MD, toast, 0) + 48, y = HINTS_Y - 54 + (4096 - in) * 10 / 4096;    /* touch pass: 20 px text, 44 px pill */
+    { const char *s = tr(toast); char l1[80], l2[80];                                       /* too wide: two lines, 72 px pill */
+      if (w > SCR_W - 32 && ui_split2(s, l1, l2, 80)) {
+          int w1 = g_textb_w(&F_MD, l1, 0), w2 = g_textb_w(&F_MD, l2, 0); w = (w1 > w2 ? w1 : w2) + 48; if (w > SCR_W - 32) w = SCR_W - 32; y -= 28;
+          g_rrect(360 - w / 2, y, w, 72, 22, ALPHA(ui_gray(34), a)); g_rframe(360 - w / 2, y, w, 72, 22, 1, ALPHA(ui_gray(58), a));
+          g_textb_cfit(&F_MD, 360, y + 30, l1, ALPHA(C_TEXT, a), 0, w - 32); g_textb_cfit(&F_MD, 360, y + 56, l2, ALPHA(C_TEXT, a), 0, w - 32);
+          return 1; } }
     if (w > SCR_W - 32) w = SCR_W - 32;
     g_rrect(360 - w / 2, y, w, 44, 22, ALPHA(ui_gray(34), a)); g_rframe(360 - w / 2, y, w, 44, 22, 1, ALPHA(ui_gray(58), a));
     g_textb_cfit(&F_MD, 360, y + 29, toast, ALPHA(C_TEXT, a), 0, w - 32);

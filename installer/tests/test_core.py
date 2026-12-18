@@ -17,9 +17,10 @@ PROFS = (P12, P13)
 
 class TestTargetData(unittest.TestCase):
     def test_both_versions_supported(self):
-        self.assertEqual(sorted(f["id"] for f in T.data["firmware"]), ["v1.2", "v1.3"])
+        self.assertEqual(sorted(f["id"] for f in T.data["firmware"]), ["g80-v1.6", "v1.2", "v1.3"])
         self.assertEqual(T.profile(0x0120)["id"], "v1.2")
         self.assertEqual(T.profile(0x0130)["id"], "v1.3")
+        self.assertEqual(T.profile(0x0160)["id"], "g80-v1.6")
 
     def test_bad_data_rejected(self):
         bad = json.loads(paths.targets_file().read_text())
@@ -230,7 +231,7 @@ class TestDecisionRegionsModels(unittest.TestCase):
         for v in (0x0100, 0x0110, 0x0140, 0x0121, 0xffff):
             d = decide(T, FakeCamera(T, f"version={v:#06x}").facts())
             self.assertEqual(d.exit_code, EXIT_REFUSED, hex(v))
-            self.assertIn("official firmware 1.3", d.reasons[0])
+            self.assertIn("latest official firmware", d.reasons[0]); self.assertIn("DMC-G80", d.reasons[0])
 
     def test_states_and_problems(self):
         for fw in ("v1.2", "v1.3"):
@@ -279,6 +280,76 @@ class TestReplayOwnerCamera(unittest.TestCase):
         f = collect_facts(cam, T)
         self.assertEqual(cam.reads, [T.version_word_addr])
         self.assertEqual(decide(T, f).exit_code, EXIT_REFUSED)
+
+
+class TestG80(unittest.TestCase):
+    """G80 specifics: the pubkey reverts at runtime, so state comes from the hook block; 'keyed' is not observable."""
+
+    def setUp(self):
+        self.prof = T.profile(0x0160)
+
+    def test_profile_recognised(self):
+        self.assertEqual(self.prof["id"], "g80-v1.6")
+        self.assertTrue(self.prof["runtime_key_reverts"])
+        self.assertEqual(self.prof["restore_package"], "identical")
+
+    def test_stock_and_installed_from_hook(self):
+        for scen, want in (("stock", "stock"), ("installed", "installed")):
+            d = decide(T, FakeCamera(T, f"{scen},fw=g80-v1.6").facts())
+            self.assertTrue(d.supported, (scen, d.reasons))
+            self.assertEqual(d.state, want)
+            self.assertTrue(d.battery_checked)
+
+    def test_keyed_reads_as_stock(self):
+        from gx80inst.flow import Flow
+        fl = Flow(T, quiet_ui(), FakeCamera(T, "stock,fw=g80-v1.6"), ScriptRunner(quiet_ui(), True), dry_run=True)
+        self.assertTrue(fl._state_matches(self.prof, "stock", "keyed"))
+        self.assertFalse(fl._state_matches(self.prof, "installed", "keyed"))
+        self.assertFalse(fl._state_matches(P12, "stock", "keyed"))   # GX80 keeps the key: no such allowance
+
+    def test_card_file_named_for_the_camera_model(self):
+        # same package bytes; a G85 only takes the update file as G85__V16.bin (tester report, 16 Dec)
+        for model, area, want in (("DMC-G80", "0x109", "G80__V16.bin"), ("DMC-G85", "0x001", "G85__V16.bin"),
+                                  ("DMC-G81", "0x102", "G81__V16.bin")):
+            d = decide(T, FakeCamera(T, f"stock,fw=g80-v1.6,model={model},area={area}").facts())
+            self.assertTrue(d.supported, (model, d.reasons))
+            self.assertEqual(d.profile["card_name"], want)
+        self.assertEqual(self.prof["card_name"], "G80__V16.bin")    # the shared profile is not changed
+
+    def test_g85_named_download_is_accepted(self):
+        # Panasonic's G85/G81 zips hold the G80 file byte for byte, named G85__V16.bin / G81__V16.bin
+        import hashlib, tempfile, zipfile
+        from pathlib import Path
+        from gx80inst.package import find_official
+        data = b"same bytes for every model"
+        prof = {"id": "g80-v1.6", "official_package": {
+            "name": "G80__V16.bin", "also_named": ["G85__V16.bin"], "search": [],
+            "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}}
+        with tempfile.TemporaryDirectory() as td:
+            zp = Path(td) / "G85__V16.zip"
+            with zipfile.ZipFile(zp, "w") as z:
+                z.writestr("G85__V16.bin", data)
+            self.assertEqual(find_official(prof, str(zp)).read_bytes(), data)
+        self.assertIn("G85__V16.bin", self.prof["official_package"]["also_named"])
+
+    def test_card_commands_pick_the_g80_profile(self):
+        # prepare-card --for final --nova <g80 zip> used the v1.2 profile and refused the release (G85 tester, 17 Dec)
+        import argparse
+        from gx80inst.cli import card_profile
+        ns = lambda **k: argparse.Namespace(**dict(dict(firmware=None, model=None), **k))
+        self.assertEqual(card_profile(T, ns(firmware="G80 1.6"))["id"], "g80-v1.6")
+        self.assertEqual(card_profile(T, ns(firmware="g80-v1.6", model="DMC-G85"))["card_name"], "G85__V16.bin")
+        self.assertEqual(card_profile(T, ns(firmware="g80-v1.6", model="G81"))["card_name"], "G81__V16.bin")
+        self.assertEqual(card_profile(T, ns())["id"], "v1.2")
+        from gx80inst import paths
+        z = paths.bundled_nova("G80 1.6")
+        if z is not None:
+            self.assertEqual(card_profile(T, ns(), z)["id"], "g80-v1.6")
+
+    def test_unknown_version_lists_supported_cameras(self):
+        d = decide(T, FakeCamera(T, "version=0x0199").facts())
+        self.assertIn("DMC-GX80", d.reasons[0])
+        self.assertIn("DMC-G80", d.reasons[0])
 
 
 if __name__ == "__main__":

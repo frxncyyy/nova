@@ -124,24 +124,45 @@ def collect_facts(cam, t: Targets) -> CameraFacts:
     prof = t.profile(f.version_word)
     if prof is None:
         return f
-    ident = prof["identity"]
-    f.identity = cam.words(h(ident["area"]), h(ident["word_index"]), ident["words"])
-    st = prof["settings"]
-    f.init_state = struct.unpack("<H", cam.read(h(st["init_state_addr"]), 2))[0]
-    f.area_code = struct.unpack("<H", cam.read(h(st["area_code_addr"]), 2))[0]
-    f.region_gate = cam.read(h(st["region_gate_addr"]), 1)[0]
-    f.pal_latch = struct.unpack("<I", cam.read(h(st["pal_latch_addr"]), 4))[0]
-    f.hw_latch = struct.unpack("<H", cam.read(h(st["hw_latch_addr"]), 2))[0]
-    f.battery_code = cam.read(h(prof["battery"]["bar_code_addr"]), 1)[0]
-    for name, b in prof["blocks"].items():
+    # Each read is profile-driven: a field whose address the profile omits is skipped, not read.
+    # GX80 profiles carry every key, so this is identical to reading them all; a partial profile
+    # (e.g. a camera still being brought up, where some addresses are not yet confirmed) recognizes
+    # and reports what it can instead of crashing on a missing/placeholder address. The diagnose side
+    # (targets.classify) already treats every one of these facts as optional.
+    ident = prof.get("identity")
+    if ident and "word_index" in ident:
+        f.identity = cam.words(h(ident["area"]), h(ident["word_index"]), ident["words"])
+    st = prof.get("settings", {})
+    if "init_state_addr" in st:
+        f.init_state = struct.unpack("<H", cam.read(h(st["init_state_addr"]), 2))[0]
+    if "area_code_addr" in st:
+        f.area_code = struct.unpack("<H", cam.read(h(st["area_code_addr"]), 2))[0]
+    if "region_gate_addr" in st:
+        f.region_gate = cam.read(h(st["region_gate_addr"]), 1)[0]
+    if "pal_latch_addr" in st:
+        f.pal_latch = struct.unpack("<I", cam.read(h(st["pal_latch_addr"]), 4))[0]
+    if "hw_latch_addr" in st:
+        f.hw_latch = struct.unpack("<H", cam.read(h(st["hw_latch_addr"]), 2))[0]
+    bat = prof.get("battery")
+    if bat and "bar_code_addr" in bat:
+        f.battery_code = cam.read(h(bat["bar_code_addr"]), 1)[0]
+    for name, b in prof.get("blocks", {}).items():
         if not name.startswith("_"):
             f.blocks[name] = sha(cam.read(h(b["addr"]), b["len"]))
-    for a in prof["samples"]:
+    for a in prof.get("samples", {}):
         if not a.startswith("_"):
             f.samples[a] = sha(cam.read(h(a), 1024))
-    f.loader_status = struct.unpack("<5I", cam.read(h(prof["loader_status"]["addr"]), 20))
-    f.payload_head = cam.read(h(prof["loader_status"]["payload_addr"]), 24)
+    ls = prof.get("loader_status")
+    if ls and "addr" in ls:
+        f.loader_status = struct.unpack("<5I", cam.read(h(ls["addr"]), 20))
+        f.payload_head = cam.read(h(ls["payload_addr"]), 24)
     return f
+
+
+def _key_windows(block: bytes, want_sha: str, offsets) -> list:
+    """Offsets (from the given candidates) where the 64-byte window of `block` hashes to want_sha. Pure; for the
+    G80 layout-aware key apply, where the update-verify pubkey sits at one of two RAM offsets by boot layout."""
+    return [o for o in offsets if 0 <= o <= len(block) - 64 and sha(block[o:o + 64]) == want_sha]
 
 
 def ram_key_apply_builtin(cam: "RealCamera", t: Targets, prof: dict, ui) -> int:
@@ -156,12 +177,41 @@ def ram_key_apply_builtin(cam: "RealCamera", t: Targets, prof: dict, ui) -> int:
     usbshim.install()
     import gx80_policy_probe  # existing script: halfword write 0x9c with ACK check
     blk = prof["blocks"][prof["ram_key"]["block"]]
-    base, key_addr = h(blk["addr"]), h(prof["ram_key"]["key_addr"])
-    off = key_addr - base
+    rk = prof["ram_key"]
+    base = h(blk["addr"])
     custom = bytes.fromhex(t.public_key_le)
     cam.open()
     try:
         before = cam.read(base, 1024)
+        okey_sha = rk.get("official_key_sha256")
+        if okey_sha:
+            # Layout-aware path (G80): the update-verify pubkey sits at one of several RAM offsets depending on boot
+            # layout (0x1ce snapshot / 0x2ce post-reboot). Locate the official key by its own hash and write the
+            # project key exactly over it, rather than hashing the whole block at one fixed offset (which STOPs in the
+            # layout it was not captured in). Writes only those 64 bytes; the camera's own signature check gates the
+            # flash afterward.
+            offs = [int(o, 16) if isinstance(o, str) else int(o) for o in rk.get("key_offsets", [])]
+            if _key_windows(before, sha(custom), offs) and not _key_windows(before, okey_sha, offs):
+                ui.say("  The project key is already in the camera's RAM; nothing written.")
+                return 0
+            hits = _key_windows(before, okey_sha, offs)
+            if len(hits) != 1:
+                ui.say(f"  STOP: the official key was not found at exactly one expected place (found {len(hits)}); "
+                       "nothing written.")
+                return 3
+            off = hits[0]
+            want = before[:off] + custom + before[off + 64:]
+            for i in range(0, 64, 2):
+                gx80_policy_probe.write_word(cam.usb, 0x80000000 + base + off + i,
+                                             int.from_bytes(custom[i:i + 2], "little"))
+            after = cam.read(base, 1024)
+            ok = after == want and sha(after[off:off + 64]) == sha(custom)
+            ui.say("  full-block verification: "
+                   + (f"OK (only the 64 key bytes changed, at block offset 0x{off:x})" if ok else "MISMATCH"))
+            return 0 if ok else 1
+        # --- GX80 whole-block path (unchanged) ---
+        key_addr = h(rk["key_addr"])
+        off = key_addr - base
         if sha(before) == blk["custom"]:
             ui.say("  The project key is already in the camera's RAM; nothing written.")
             return 0
@@ -215,10 +265,13 @@ class FakeCamera:
         fid = fid or opts.get("fw", "v1.2")
         prof = targets.profile_by_id(fid)
         self.prof = prof
-        b = prof["blocks"]
+        b = prof.get("blocks", {})
         area = int(opts.get("area", next(iter(prof["areas"]["tested"]))), 16)
-        model = opts.get("model", "DMC-GX80")
+        model = opts.get("model", prof["identity"]["models"][0])
         retail = "retail" in flags or "service" in flags
+        # Only the block variants the profile actually carries (a G80 profile has no stock 'ldr' or 'samples').
+        stock_blocks = {nm: b[nm]["official"] for nm in ("key", "hook", "ldr", "version")
+                        if nm in b and "official" in b[nm]}
         self.f = CameraFacts(
             usb_strings={"manufacturer": "simulated", "product": "simulated", "serial": "SIM0001"},
             version_word=h(prof["version_word"]),
@@ -226,9 +279,8 @@ class FakeCamera:
             init_state=(2 if "service" in flags else 1) if retail else 0, area_code=area,
             region_gate=0 if retail else 1, pal_latch=(1 if area in AREA_PAL else 0) if retail else 0,
             hw_latch=0, battery_code=1,
-            blocks={"key": b["key"]["official"], "hook": b["hook"]["official"], "ldr": b["ldr"]["official"],
-                    "version": b["version"]["official"]},
-            samples={a: v for a, v in prof["samples"].items() if not a.startswith("_")},
+            blocks=stock_blocks,
+            samples={a: v for a, v in prof.get("samples", {}).items() if not a.startswith("_")},
             loader_status=(0xFFFFFFFF,) * 5, payload_head=b"\xff" * 24)
         known = {"stock", "keyed", "installed", "retail", "service", "lowbatt", "modified", "weird", "badmodel",
                  "unreadable-area", ""}
@@ -277,11 +329,19 @@ class FakeCamera:
         """What the camera would look like after a completed update and restart (RAM reloaded from flash)."""
         self.ram_key = False
         b = self.prof["blocks"]
-        self.f.blocks["key"] = b["key"]["custom"] if result_state in ("keyed", "installed") else b["key"]["official"]
         loader = result_state == "installed"
+        # G80 reverts the pubkey at runtime: key is always official, state is read from the hook block.
+        if self.prof.get("runtime_key_reverts"):
+            self.f.blocks["key"] = b["key"]["official"]
+        else:
+            self.f.blocks["key"] = b["key"]["custom"] if result_state in ("keyed", "installed") else b["key"]["official"]
         self.f.blocks["hook"] = b["hook"]["loader" if loader else "official"]
-        self.f.blocks["ldr"] = b["ldr"]["loader" if loader else "official"]
-        if loader:
+        want = "loader" if loader else "official"
+        if want in b.get("ldr", {}):  # a G80 profile has no stock 'ldr' fingerprint
+            self.f.blocks["ldr"] = b["ldr"][want]
+        else:
+            self.f.blocks.pop("ldr", None)
+        if loader and "test_payload" in self.prof:
             e = self.prof["test_payload"]["expect"]
             self.f.loader_status = (e["open_rc"], e["bytes_read"], h(e["ret"]), e["min_tries"], h(e["cell"]))
 

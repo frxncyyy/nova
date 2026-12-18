@@ -229,17 +229,33 @@ class TestNovaReleaseVersion(unittest.TestCase):
         cardmod.nova_release_matches(P12, z)
         cardmod.nova_release_matches(P13, z)
 
-    def test_shipped_release_is_a_dispatcher_release(self):
+    def test_shipped_releases_are_valid_per_model(self):
+        """Every NOVA release built into data/nova/ (a gitignored packaging artifact; there may be one per camera
+        model) carries a card loader and a firmware tag, is accepted on its own firmware and rejected on another.
+        A GX80 card-dispatcher release additionally carries both firmware payloads. Skipped in a plain checkout,
+        where no release has been built yet."""
         import json
         from gx80inst import paths
-        z = paths.bundled_nova()
-        self.assertIsNotNone(z, "no NOVA release in data/nova/")
-        with zipfile.ZipFile(z) as f:
-            m = json.loads(f.read("NOVA-MANIFEST.json"))
-            names = set(f.namelist())
-        self.assertTrue({"GX80LDR.BIN", "NOVA12.BIN", "NOVA13.BIN"} <= names)
-        cardmod.nova_release_matches(P12, z)
-        cardmod.nova_release_matches(P13, z)
+        d = paths.INSTALLER_DIR / "data" / "nova"
+        zips = sorted(d.glob("NOVA-*.zip")) if d.is_dir() else []
+        if not zips:
+            self.skipTest("no NOVA release built in data/nova/")
+        for z in zips:
+            with zipfile.ZipFile(z) as f:
+                m = json.loads(f.read("NOVA-MANIFEST.json"))
+                names = set(f.namelist())
+            self.assertIn("GX80LDR.BIN", names, f"{z.name}: card loader missing")
+            fw = m.get("firmware", "1.2")
+            fws = [str(x) for x in fw] if isinstance(fw, list) else [str(fw)]
+            self.assertTrue(fws, f"{z.name}: no firmware tag")
+            for label in fws:
+                cardmod.nova_release_matches({"label": label}, z)       # accepted on its own firmware
+            with self.assertRaises(InstallerError):
+                cardmod.nova_release_matches({"label": "no-such-firmware"}, z)
+            self.assertEqual(z, paths.bundled_nova(fws[0]),             # model-aware pick returns this very zip
+                             f"{z.name}: bundled_nova({fws[0]!r}) did not return it")
+            if set(fws) == {"1.2", "1.3"}:                              # GX80 card dispatcher
+                self.assertTrue({"NOVA12.BIN", "NOVA13.BIN"} <= names)
 
     def test_tagged_v13_release(self):
         z = self.make_zip({"version": "1.0.0", "firmware": "1.3"})

@@ -65,6 +65,7 @@ class Flow:
         self.route_name = route
         self.card = Path(card) if card else None
         self.nova_zip = Path(nova_zip) if nova_zip else None
+        self.nova_explicit = bool(nova_zip)   # given with --nova; otherwise the bundled release is chosen per model
         self.skip_backup = skip_backup
         self.card_finder = card_finder or cardmod.find_cards_mounting
         self.ram_key_fn = ram_key_fn
@@ -100,6 +101,35 @@ class Flow:
             self.ui.say(f"  [dry-run] would ask: {prompt} (assuming {'yes' if default else 'no'})")
             return default
         return self.ui.ask_yes(prompt, default)
+
+    def _state_matches(self, prof: dict, observed: str, expected: str) -> bool:
+        """Whether an observed camera state satisfies the state a flash step expects.
+
+        On the G80 (runtime_key_reverts) the 'keyed' state is not observable: between the key flash and the
+        loader6 flash the pubkey reverts and the hook block is still official, so the camera reads as 'stock'.
+        Accept 'stock' wherever 'keyed' is expected for such a model."""
+        if observed == expected:
+            return True
+        if prof.get("runtime_key_reverts") and expected == "keyed":
+            return observed == "stock"
+        return False
+
+    def _battery_gate(self, d):
+        """Battery safety check before a flash. Returns None to proceed, or a _stop(...) result to return.
+
+        When the profile can read the battery (GX80/GX85) a reading below full hard-stops. When it cannot
+        (the G80 battery address is not yet known), the camera itself refuses a firmware update on a low
+        battery, so the installer asks the user to confirm the battery is full instead of stopping blind."""
+        if d.battery_checked and not d.battery_ok:
+            self.ui.say("STOP: the battery is not full. Charge it completely (until the charger light goes out), "
+                        "then start the installer again. Nothing was changed.")
+            return self._stop(EXIT_REFUSED, "the battery was not full")
+        if not d.battery_checked:
+            if not self._yes("Is the camera's battery fully charged? The camera will refuse the update if it is "
+                             "not, and losing power during a firmware write can ruin the camera.", default=True):
+                self.ui.say("STOP: charge the battery completely, then start the installer again. Nothing was changed.")
+                return self._stop(EXIT_REFUSED, "battery not confirmed full")
+        return None
 
     # ------------------------------------------------------------ guided screens (native app only)
     def _modern(self) -> bool:
@@ -150,7 +180,8 @@ class Flow:
             describe(self.ui, d, facts)
         if d.supported and self._modern() and hasattr(self.ui, "facts"):
             self.ui.facts([("Camera", d.model), ("Firmware", d.profile["label"] if d.profile else "?"),
-                           ("Region", d.area_name), ("Battery", "full" if d.battery_ok else "not full")])
+                           ("Region", d.area_name),
+                           ("Battery", ("full" if d.battery_ok else "not full") if d.battery_checked else "please confirm")])
         return d
 
     def _connect_and_check(self, why: str, first: bool = False, screen: Optional[dict] = None) -> Decision:
@@ -218,7 +249,8 @@ class Flow:
             if not package_path(prof, name).is_file():
                 self.build_missing(prof, name)
             verify_package(self.t, prof, name)
-        cardmod.test_payload(prof)
+        if "test_payload" in prof:        # GX80/GX85 only; the G80 loader flash writes no test file
+            cardmod.test_payload(prof)
         problems = []
         try:
             check_project_key(self.t)
@@ -328,7 +360,8 @@ class Flow:
             self.ui.say(f"STOP: the camera is in a state the installer does not know ({STATE_TEXT.get(d.state, d.state)}). "
                         "Nothing was changed.")
             return self._stop(EXIT_VERIFY, "the camera is in an unknown state")
-        # the restore package (official content, project-signed) is accepted because the project key is in flash
+        # the restore package is official content, project-signed. GX80/GX85 accept it because the project key
+        # stays in flash; the G80 has it re-applied into RAM at the update prompt below (runtime_key_reverts).
         name = prof["restore_package"]
         if not self.demo:
             if not package_path(prof, name).is_file():
@@ -354,9 +387,9 @@ class Flow:
         if not d.supported or d.state not in ("installed", "keyed"):
             self.ui.say(f"STOP: the camera is not in the expected state ({STATE_TEXT.get(d.state, d.state)}).")
             return self._stop(EXIT_VERIFY, "the camera changed unexpectedly")
-        if not d.battery_ok:
-            self.ui.say("STOP: the battery is not full. Charge it completely, then start again. Nothing was changed.")
-            return self._stop(EXIT_REFUSED, "the battery was not full")
+        stop = self._battery_gate(d)
+        if stop is not None:
+            return stop
         if self._modern():
             asked = self.ui.screen(
                 key="uninstall-playback", icon="camera", headline="Open the update question",
@@ -370,6 +403,17 @@ class Flow:
         if not asked:
             self.ui.say("Switch the camera off; nothing was changed. Start again.")
             return self._stop(EXIT_VERIFY, "the camera did not offer the update")
+        # G80 (runtime_key_reverts): the project key is not resident at runtime, so re-apply it into RAM now,
+        # at the update prompt, or the camera would reject the project-signed restore package. GX80/GX85 keep
+        # the key in flash and skip this.
+        if prof.get("runtime_key_reverts"):
+            rc = self._ram_key(prof)
+            if rc != 0:
+                self.ui.say("STOP: the preparation step failed. On the camera choose No, switch it off and take the "
+                            "battery out. Nothing was written to the firmware.")
+                return self._stop(EXIT_WRITE if rc == 1 else EXIT_VERIFY, "the camera could not be prepared")
+            if self.dry_run and hasattr(self.cam, "simulate_ram_key"):
+                self.cam.simulate_ram_key()
         if self._modern():
             r = self.ui.screen(
                 key="uninstall-confirm", icon="chip", style="warn", lock=True, headline="Put Panasonic's firmware back",
@@ -434,6 +478,21 @@ class Flow:
             self.result_line = "NOT DONE: this camera cannot be used (see PROBLEM above). Nothing was changed."
             return d.exit_code
         prof = d.profile
+        if not self.nova_explicit:
+            # Choose the bundled NOVA release that matches THIS camera's firmware, now that it is known, so the
+            # final step copies NOVA onto the card itself instead of sending the user to the manual guide.
+            from . import paths
+            self.nova_zip = paths.bundled_nova(prof["label"])
+            if self.nova_zip is not None:
+                self.ui.say(f"NOVA release for firmware {prof['label']}: {self.nova_zip.name} "
+                            "(the installer puts it on the card at the end).")
+            else:
+                # a source checkout has no release zip (built releases are not in git): without it the camera gets the
+                # loader but no NOVA, and starts with Panasonic's software
+                self.ui.say(f"NOTE: no NOVA release for firmware {prof['label']} was found next to the installer. "
+                            "Download the NOVA release .zip for this firmware from the project's GitHub Releases "
+                            "page and put it in installer/data/nova/ (or pass --nova <zip>). Do not build NOVA "
+                            "yourself: only the released files are tested on a camera.")
         installed_start = d.state == "installed"
         if installed_start:
             self.ui.say("The project firmware is already installed on this camera. Nothing will be written to its "
@@ -484,7 +543,11 @@ class Flow:
                 button="The camera is on and connected"))
         else:
             self.ui.say("The camera was checked at the start: the firmware is installed and the SD loader works.")
-        if not (d.supported and d.state == "installed" and d.loader_ok):
+        # The loader self-test (test_payload) is an extra confidence check. Models whose profile defines it
+        # (GX80/GX85) must pass it; a model without it (G80) is verified by state == "installed" alone.
+        has_selftest = "test_payload" in (d.profile or {})
+        final_ok = d.supported and d.state == "installed" and (d.loader_ok if has_selftest else True)
+        if not final_ok:
             self.ui.say("STOP: after the cold start the camera is not as expected (see above). Keep the log; do "
                         "not try to update the camera again.")
             return self._stop(EXIT_VERIFY, "the final check failed")
@@ -600,14 +663,14 @@ class Flow:
                                      EXIT_VERIFY)
             self.ui.say(f"Saved: {out}")
 
-    def _find_card(self) -> Path:
+    def _find_card(self, why: str = None) -> Path:
         if self.card is not None:
             return self.card
         if self.dry_run:
             return None
         modern = self._modern()
         card_in = dict(key="card-in", icon="card", headline="Put the SD card in this computer",
-                       text="The installer prepares the card for the update.",
+                       text=why or "The installer prepares the card for the update.",
                        actions=["Switch the camera off.", "Take the SD card out of the camera.",
                                 "Put it in the card reader of this computer."],
                        button="The card is in the computer")
@@ -687,7 +750,11 @@ class Flow:
             cards = self.card_finder()                      # "Refresh the list"
 
     def prepare_card(self, prof: dict, purpose: str) -> None:
-        card = self._find_card()
+        why = ("The installer takes the update file off the card and copies NOVA onto it. No more camera updates "
+               "after this." if purpose == "final"
+               else "The installer writes the test file to the card again." if purpose == "loader-test"
+               else "The installer writes this update's firmware file to the card.")
+        card = self._find_card(why)
         if self.demo:
             self.ui.say(f"(demo) The card would be prepared now ({purpose}); nothing is written.")
             self._working("Preparing the SD card…", "(demo) Nothing is written.")
@@ -699,11 +766,12 @@ class Flow:
         if card is None:
             writes, _ = cardmod.plan_files(self.t, prof, purpose)
             if purpose == "final":
-                self.ui.say("  [dry-run] final card: GX80_V12.bin and the test GX80LDR.BIN moved to GX80HOLD/"
+                moved = prof["card_name"] + (f" and the test {cardmod.LOADER_FILE}" if "test_payload" in prof else "")
+                self.ui.say(f"  [dry-run] final card: {moved} moved to {cardmod.HOLD_DIR}/"
                             + (f", then NOVA release {self.nova_zip.name} installed" if self.nova_zip else ""))
             else:
                 self.ui.say(f"  [dry-run] card layout for {purpose}: " + ", ".join(w[0] for w in writes)
-                            + " in the card root; every other file in the card root moved to GX80HOLD/")
+                            + f" in the card root; every other file in the card root moved to {cardmod.HOLD_DIR}/")
             return
         self._working("Putting NOVA on the card…" if purpose == "final" else "Preparing the SD card…",
                       "Copying and checking the files. Do not remove the card.")
@@ -744,35 +812,60 @@ class Flow:
         target = pkg["result_state"]
         if need_key and self.pending_key_problem:
             raise InstallerError(self.pending_key_problem, EXIT_START)
+        # What this update does, in one phrase, so update 1 and update 2 do not look identical.
+        job = {"keyed": "teach the camera to trust NOVA",
+               "installed": "install NOVA"}.get(target, "update the firmware")
+        title = (f"Update {i} of {n}: {job}") if n > 1 else f"Update: {job}"
 
-        self._step(f"prepare the card for firmware update {i} of {n}", phase=1 + i)
+        if i == 1 and self._modern():
+            if n > 1:
+                steps = ["UPDATE 1 — teach the camera to trust NOVA. Card → camera → the app unlocks the camera over "
+                         "USB → you choose Yes on the camera → it restarts by itself.",
+                         "UPDATE 2 — install NOVA. Same card → camera → Yes, but WITHOUT the USB unlock: after "
+                         "update 1 the camera trusts NOVA by itself. You unplug the cable instead.",
+                         "Both updates are Panasonic's firmware plus a small NOVA change; each card file is different."]
+            else:
+                steps = ["CARD — the app writes the update file to the SD card (card in this computer).",
+                         "CAMERA — you move the card to the camera and press PLAYBACK; the camera offers the update.",
+                         ("APP — the app unlocks the camera over USB (automatic; lasts only while the battery stays "
+                          "in)." if need_key else "Unplug the USB cable; this update does not need it."),
+                         "CAMERA — you choose Yes on the camera; it rewrites its firmware and restarts by itself."]
+            self.ui.screen(
+                key="overview", icon="info", headline=("Two updates, two different jobs" if n > 1
+                                                       else "How the update works"),
+                text="An update is a hand-off between this app and the camera. Every screen tells you where to act: "
+                     "IN THE APP, on the CARD, or on the CAMERA. You never start an update on the camera yourself — "
+                     "the app tells you the exact moment.",
+                actions=steps,
+                button="Got it — start update 1" if n > 1 else "Got it — start")
+
+        self._step(f"prepare the card for firmware update {i} of {n} ({job})", phase=1 + i)
         self.prepare_card(prof, f"flash:{name}")
 
-        self._step(f"firmware update {i} of {n}", phase=1 + i)
+        self._step(f"firmware update {i} of {n} ({job})", phase=1 + i)
         if not self._modern():
             self.ui.say("Put the card in the camera. Take the battery out, wait 10 seconds, put it back (a FULLY "
                         "CHARGED battery).")
         d = self._connect_and_check("pre-update check", screen=dict(
-            key=f"prepare-{i}", icon="battery", headline="Get the camera ready",
-            text="The card is ready. Now it goes back in the camera.",
+            key=f"prepare-{i}", icon="battery", headline=f"{title} — on the camera, get it ready",
+            text="The card is ready. Now it goes back in the camera. Do these on the CAMERA, not in the app.",
             actions=["Take the SD card out of the computer (the installer has already ejected it safely)."
                      if self.card_ejected else "Eject the SD card from the computer (right-click it, then Eject).",
                      "Put the card in the camera.",
                      "Take the battery out, wait 10 seconds, and put it back. It must be fully charged.",
                      "Switch the camera on (mode dial on P) and plug the USB cable in."],
             button="The camera is ready"))
-        if not d.supported or d.state != state:
+        if not d.supported or not self._state_matches(prof, d.state, state):
             self.ui.say(f"STOP: the camera is not in the expected state ({STATE_TEXT.get(d.state, d.state)}).")
             return self._stop(EXIT_VERIFY, "the camera changed unexpectedly")
-        if not d.battery_ok:
-            self.ui.say("STOP: the battery is not full. Charge it completely (until the charger light goes out), "
-                        "then start the installer again. Nothing was changed.")
-            return self._stop(EXIT_REFUSED, "the battery was not full")
+        stop = self._battery_gate(d)
+        if stop is not None:
+            return stop
 
         if self._modern():
             asked = self.ui.screen(
-                key=f"playback-{i}", icon="camera", headline="Open the update question",
-                text="The camera should now offer to update its firmware. Do not answer it yet.",
+                key=f"playback-{i}", icon="camera", headline="On the camera — open the update question",
+                text="The camera should now offer to update its firmware. Do this on the CAMERA. Do not answer it yet.",
                 actions=["Press the PLAYBACK button on the camera.",
                          "A question about updating the firmware appears on the camera's screen."],
                 button="Yes, I see the question", secondary="No, nothing happened") == "primary"
@@ -788,10 +881,10 @@ class Flow:
         if self._modern():
             r = self.ui.screen(
                 key=f"confirm-{i}", icon="chip", style="danger",
-                headline=("Ready for update %d of %d" % (i, n)) if n > 1 else "Ready to update",
+                headline=f"Ready — {title}",
                 text=("The camera will now rewrite its firmware. This takes a few minutes. "
                       + ("First the installer unlocks the camera over USB (temporary: taking the battery out undoes "
-                         "it). " if need_key else "")
+                         "it). " if need_key else "No USB unlock this time: the camera already trusts NOVA. ")
                       + "If an error appears or the bar stops early, the camera keeps its old firmware."),
                 button="Start the update", secondary="Cancel",
                 checkbox="I understand: until the camera has restarted by itself I will not switch it off, open the "
@@ -825,7 +918,7 @@ class Flow:
                     "else happens, type what you see.")
         if self._modern():
             r = self.ui.screen(
-                key=f"update-{i}", icon="chip", style="warn", lock=True, headline="Start the update on the camera",
+                key=f"update-{i}", icon="chip", style="warn", lock=True, headline=f"{title} — start it on the camera",
                 text="Do not switch the camera off, open the battery or card door, or touch the cable until it has "
                      "restarted by itself.",
                 actions=([] if need_key else ["Unplug the USB cable (this update does not need it)."])
@@ -857,9 +950,9 @@ class Flow:
             actions=["Leave the USB cable plugged in." if need_key else "Plug the USB cable back in.",
                      "Do not press PLAYBACK: the camera would offer the update again (if it does, choose No)."],
             button="The camera is on and connected"))
-        if not d.supported or d.state != target:
+        if not d.supported or not self._state_matches(prof, d.state, target):
             return self._stop(EXIT_VERIFY, "the camera is not as expected after the update")
-        if target == "installed" and not d.loader_ok:
+        if target == "installed" and "test_payload" in prof and not d.loader_ok:
             self.ui.say("Note: the camera's SD loader test has not passed yet. The firmware is installed; the card "
                         "is checked and the test repeated at the end.")
             self.loader_repair = True

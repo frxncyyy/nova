@@ -1,0 +1,14 @@
+{
+ "blob_addr": 258048,
+ "blob": "7fb588b01a4c1b4ee0680130e060684613a10222002360f1abfc2060d8b9684631464ff4801260f129fd60600546684660f11dfd0c2d0edb30680f4988420ad13046294613f0e2e714f06ae006f1090120468847a06008b0bde87f408af279ba613a5c475838304c44522e42494e000000f103000000800047584c44ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000000000000000000000000000000000000000000000000000",
+ "hooks": [
+  {
+   "addr": "0x2c9c4c",
+   "old": "fff781fc",
+   "new": "75f5d8f9"
+  }
+ ],
+ "load_addr": 8388608,
+ "max_len": 1048576,
+ "derived_from": "loader_v6_v13.json; branches re-encoded to g80 (fs 0x19f970/0x19fa7c/0x19fa6e, cache 0x45300c/0x453120, tail 0x2c9552), hook g80 0x2c9c4c"
+}

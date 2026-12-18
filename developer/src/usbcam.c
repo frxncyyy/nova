@@ -49,12 +49,15 @@ static int inited;
 int ucam_hud_on, ucam_ui_on;                       /* ucam_ui_on: NOVA menu On/Off switch (pages.c), 1 = running */                                   /* v9: NOVA option, saved as webcam_hud in NOVA.CFG (feat.c EXTRA_ITEMS) */
 static void osd_diag(void)                         /* v9: where the PC finds the camera's HUD (read-only, E2 on group A) */
 {
-    u32 f = ucam_hud_on ? 1u : 0u, a = 0;
+    u32 f = ucam_hud_on ? 1u : 0u, a = 0, ost = 0;
     u32 surf = p_peek32(UCAM_FW_OSD_SCREEN + 0x2c);
     if (surf >= 0x01000000u && surf < 0x05000000u && !(surf & 3u)) {
         u32 h = (p_peek16(surf + 0xe) == 1) ? p_peek32(surf + 0x10) : p_peek32(surf + 0x14);
-        if (h >= 0x15000000u && h < 0x16000000u) { a = h & 0x0fffffffu; f |= 2u; }
+        if (h >= 0x15000000u && h < 0x16000000u) { a = h & 0x0fffffffu; f |= 2u; ost = p_peek16(surf + 0xc); }
     }
+#ifdef NOVA_G80
+    f |= 8u;                                       /* G80 OSD pixels are 0xRRGGBBAA words (bytes A,B,G,R); GX80 0xAARRGGBB */
+#endif
     /* b24 final: with an HDMI sink the TV screen entry has its own 1920x1080 surface record (0x03dc2fc0, stride 7680,
      * buffers 0x16xxxxxx in the owner's real-monitor snapshots movhdmi_idle / real_run2); b9-b24 accepted only
      * 0x15xxxxxx handles, so the TV HUD was never offered and the PC fell back to the rear-screen OSD. */
@@ -73,7 +76,9 @@ static void osd_diag(void)                         /* v9: where the PC finds the
     }
     H->tvosd_addr = ta; H->tvosd_wh = twh; H->tvosd_stride = tst; H->tvosd_slot0 = to;
     H->osd_addr = a; H->osd_flags = f;
-    H->osd_pic_xy = lcd ? p_peek32(lcd + 0x40) : 0; H->osd_pic_wh = lcd ? p_peek32(lcd + 0x48) : 0;
+    H->osd_stride = ost;
+    /* LCD picture rectangle = layer 0's position / shown size (0x40 / 0x48 on the GX80, 0x44 / 0x4c on the G80) */
+    H->osd_pic_xy = lcd ? p_peek32(lcd + 0x20 + UCAM_LAY_RECT_OFF - 8u) : 0; H->osd_pic_wh = lcd ? p_peek32(lcd + 0x20 + UCAM_LAY_RECT_OFF) : 0;
 }
 static u32 stall_fw, stall_tick;                  /* v2: last encoder count seen by ucam_poll and when it changed */
 /* v6 layer-encode state */
@@ -91,7 +96,7 @@ static void tvc_raise(void) { p_call(UCAM_FW_COND_SET | 1u, 2, 1, 0, 0); tvc_eva
 static void tvc_clear(void) { if (!tvc_on) return; p_call(UCAM_FW_COND_SET | 1u, 2, 0, 0, 0); tvc_eval(); tvc_on = 0; }
 static volatile u32 lay_posted, lay_base, lay_tick, lay_synced, lay_restart_tick, lay_chg_tick, lay_done_tick, st_armed;
 static u32 lay_last_y, rot_y[4];
-static u32 lay_desc[8];
+static u32 lay_desc[UCAM_LAY_WORDS];
 
 /* ------------------------------------------------------------------ helpers */
 static void copy_bytes(u32 dst, u32 src, u32 n)          /* no unaligned word access: word loop only if both aligned */
@@ -150,7 +155,7 @@ int ucam_init(void)
     volatile u32 *w = (volatile u32 *)H;
     for (u32 i = 0; i < UCAM_HDR_SIZE / 4; i++) w[i] = 0;
     H->version = UCAM_VERSION; H->hdr_size = UCAM_HDR_SIZE; H->state = UCAM_ST_OFF; H->latest = NONE;
-    H->caps = UCAM_CAP_HD | UCAM_CAP_DIAG | UCAM_CAP_V3 | UCAM_CAP_V4 | UCAM_CAP_V6 | UCAM_CAP_SLOT0;
+    H->caps = UCAM_CAP_HD | UCAM_CAP_DIAG | UCAM_CAP_V3 | UCAM_CAP_V4 | UCAM_CAP_V6 | UCAM_CAP_SLOT0 | UCAM_CAP_OSDSTR;
     dmb(); H->magic = UCAM_MAGIC;                  /* magic last: the host may scan for it */
     inited = 1;
     return 0;
@@ -212,15 +217,15 @@ static void diag(void)                             /* hdr 0x60..0x78: what the f
     u32 o = cap_disp();
     H->src_obj = o;
     if (o) {
-        H->src_info = (H->src_info & 0x30000u) | (p_peek32(o + UCAM_DISP_IDX_OFF) & 0xffu) | ((p_peek32(o + UCAM_DISP_MODE_OFF) & 0xffu) << 8);
+        H->src_info = (H->src_info & (3u << 16)) | (p_peek32(o + UCAM_DISP_IDX_OFF) & 0xffu) | ((p_peek32(o + UCAM_DISP_MODE_OFF) & 0xffu) << 8);
         H->layer_wh = p_peek32(o + 0x20 + 0x1c); H->layer_handle = p_peek32(o + 0x20 + 8);
-        H->layer_rect = p_peek32(o + 0x20 + 0x28); H->out_wh = p_peek32(o + UCAM_DISP_OUTWH_OFF);
+        H->layer_rect = p_peek32(o + 0x20 + UCAM_LAY_RECT_OFF); H->out_wh = p_peek32(o + UCAM_DISP_OUTWH_OFF);
     }
     H->jpeg_wh = p_peek32(UCAM_FW_ENC + UCAM_FW_ENC_LASTWH_OFF);
     if (o) {                                       /* v3: why a capture does (not) reach the encoder */
-        H->cap_xy = p_peek32(o + 0x144); H->cap_wh = p_peek32(o + 0x148); H->l0_xy = p_peek32(o + 0x40);
-        H->l_en = (p_peek32(o + 0x54) & 0xffffu) | (p_peek32(o + 0x94) & 0xffffu) << 16;   /* 4-aligned words */
-        H->obj150 = p_peek32(o + 0x150);
+        H->cap_xy = p_peek32(o + 0x144 + UCAM_DSH); H->cap_wh = p_peek32(o + 0x148 + UCAM_DSH); H->l0_xy = p_peek32(o + 0x20 + UCAM_LAY_RECT_OFF - 8u);
+        H->l_en = (p_peek32(o + 0x54 + UCAM_DSH / 2u) & 0xffffu) | (p_peek32(o + 0x54 + UCAM_DSH / 2u + UCAM_LAY1_OFF) & 0xffffu) << 16;   /* 4-aligned words */
+        H->obj150 = p_peek32(o + 0x150 + UCAM_DSH);
     }
     H->monw_state = p_peek32(UCAM_FW_MONW_ST + 8); H->monw_trans = p_peek32(UCAM_FW_MONW_ST + 0x10);
     H->monw_prohib = p_peek32(UCAM_FW_MONW_ST + 0x18); H->capflags = p_peek32(UCAM_FW_CAPFLAGS);
@@ -232,7 +237,7 @@ static u32 lwrap_obj;
 static void lwrap(u32 arg, u32 obj, u32 status, u32 ci)
 {
     if (status) H->lst_fail++; else H->lst_ok++;
-    if (ci) H->lst_wh = p_peek32(ci + 0x1c);
+    if (ci) H->lst_wh = p_peek32(ci + UCAM_CI_WH_OFF);
     p_call(UCAM_FW_WLV_LISTENER, arg, obj, status, ci);
 }
 static void lwrap_off(void)
@@ -248,13 +253,23 @@ static u32 vf_saved[UCAM_VFMT_WORDS];
 static int vf_on, pend;
 static u32 pend_code, pend_flags, pend_budget, pend_tick, pend_user_budget;
 static u32 att_saved[12], att_on, att_hpd_saved, att_cfg[12], att_dcfg[12], att_hpd_patched;
-static const u8 HPD_ORIG[4] = {0xf6, 0x48, 0x40, 0x78}, HPD_ON[4] = {0x01, 0x20, 0x70, 0x47};   /* movs r0,#1; bx lr */
+#ifdef NOVA_G80                                     /* G80 0x22ee04: ldr r0,[pc,#0x354] (=0x1f8113c); ldrb r0,[r0,#1] */
+static const u8 HPD_ORIG[4] = {0xd5, 0x48, 0x40, 0x78};
+#else
+static const u8 HPD_ORIG[4] = {0xf6, 0x48, 0x40, 0x78};
+#endif
+static const u8 HPD_ON[4] = {0x01, 0x20, 0x70, 0x47};   /* movs r0,#1; bx lr */
 /* b38 regression (1080p froze after 18 s, camera and USB wedged): b25 dropped this patch as "4K/720p only", but every
  * clean 1080p run (att9, att13: 3 min) had it. The selector (one caller 0x2882c6, the main state machine's HDMI decision)
  * returns its input index unless a 4K index meets a sink capability; with the virtual cable there is no EDID, so a
  * re-evaluation may pick another output timing than the 1080p we requested. Restored: index 8 (1080p) while the virtual
  * cable is on. */
-static const u8 FMT_ORIG[4] = {0xf0, 0xb5, 0x45, 0x4c}, FMT_1080[4] = {0x08, 0x20, 0x70, 0x47};   /* movs r0,#8; bx lr */
+#ifdef NOVA_G80                                     /* G80 0x2a1dfa (recompiled selector): push.w {r4-r8,lr} */
+static const u8 FMT_ORIG[4] = {0x2d, 0xe9, 0xf0, 0x41};
+#else
+static const u8 FMT_ORIG[4] = {0xf0, 0xb5, 0x45, 0x4c};
+#endif
+static const u8 FMT_1080[4] = {0x08, 0x20, 0x70, 0x47};   /* movs r0,#8; bx lr */
 static u32 fmt_patched;
 static void fmt_force(int on)
 {
@@ -369,8 +384,8 @@ static void lay_post(int from_cb)                  /* from_cb: 0 = NOVA poll, 1 
     u32 tv = p_peek32(UCAM_FW_DISPOBJ_PTR + 4);
     if (!tv) return;
     if (p_peek32(tv + UCAM_DISP_OTYPE_OFF) != 3) return;   /* no TV output right now: pause (the PC repeats the last frame) */
-    u32 nd[8];
-    for (u32 i = 0; i < 8; i++) nd[i] = p_peek32(tv + 0x20 + 4 * i);
+    u32 nd[UCAM_LAY_WORDS];
+    for (u32 i = 0; i < UCAM_LAY_WORDS; i++) nd[i] = p_peek32(tv + 0x20 + 4 * i);
     if (!nd[2] || !(nd[7] & 0xffffu)) return;
     /* att10: a LAYOUT change is format / stride / size (then wait 100 ms for the re-layout). A changing buffer address is
      * the display's buffer rotation (multi-buffered at 4K with the full attach: a new Y address every frame): encode the
@@ -378,7 +393,7 @@ static void lay_post(int from_cb)                  /* from_cb: 0 = NOVA poll, 1 
      * swap; with a single buffer (1080p) post on time. */
     if (nd[0] != lay_desc[0] || nd[5] != lay_desc[5] || nd[7] != lay_desc[7]) {
         if (lay_desc[7]) H->lay_changes++;
-        for (u32 i = 0; i < 8; i++) lay_desc[i] = nd[i];
+        for (u32 i = 0; i < UCAM_LAY_WORDS; i++) lay_desc[i] = nd[i];
         lay_chg_tick = p_ticks();
         return;
     }
@@ -390,7 +405,7 @@ static void lay_post(int from_cb)                  /* from_cb: 0 = NOVA poll, 1 
     }
     if (nd[2] == lay_last_y && p_ticks() - lay_tick < 45u) return;   /* wait for the next swap (or time out: 1 buffer) */
     lay_last_y = nd[2];
-    for (u32 i = 0; i < 8; i++) lay_desc[i] = nd[i];
+    for (u32 i = 0; i < UCAM_LAY_WORDS; i++) lay_desc[i] = nd[i];
     lay_tick = t; lay_posted++;
     /* att11: at 4K the TV layer is double-buffered and the JPEG encode (~32 ms) outlives the buffer (rewritten 33 ms after
      * completion). Flag 0 = the worker's own resize path (0x2fb4a8): the hardware converter first copies the layer into
@@ -401,7 +416,7 @@ static void lay_post(int from_cb)                  /* from_cb: 0 = NOVA poll, 1 
      * the job is queued (0x2fb734) and drops it after the encode (0x2fb4fc), as the Wi-Fi path does with its capture
      * buffers, so the camera's buffer pool cannot recycle that buffer while it is being encoded. */
     u32 copy_first = (H->exp & 16u) != 0;
-    u32 bo = (H->exp & 32u) ? 0u : p_peek32(tv + 0x20 + 0x2c);
+    u32 bo = (H->exp & 32u) ? 0u : p_peek32(tv + 0x20 + UCAM_LAY_BUFOBJ_OFF);
     if (bo && (bo < 0x01000000u || bo >= 0x05000000u || (bo & 3u))) bo = 0;       /* not a plausible object: no reference */
     if (p_call(UCAM_FW_ENC_JOB | 1u, lay_desc[7], (u32)lay_desc, bo, copy_first ? 0u : 1u) != 0) lay_posted--;   /* pool full: retry later */
     H->st_posted = bo;                             /* diag: buffer object of the last job */
@@ -438,13 +453,13 @@ static int lay_start(u32 code, u32 b, u32 user_budget)
     H->state = UCAM_ST_RUN; dmb();
     p_poke32(tab + UCAM_FW_CB_FRAME_OFF, (u32)ucam_jpeg_cb);
     lay_base = 0; lay_posted = 0; lay_synced = 0; lay_tick = p_ticks() - UCAM_LAY_MIN_MS;
-    for (u32 i = 0; i < 8; i++) lay_desc[i] = 0;
+    for (u32 i = 0; i < UCAM_LAY_WORDS; i++) lay_desc[i] = 0;
     lay_chg_tick = 0; lay_done_tick = p_ticks(); st_armed = 0; H->st_count = 0; H->lay_changes = 0;
     lay_last_y = 0; rot_y[0] = rot_y[1] = rot_y[2] = rot_y[3] = 0; H->l0_xy = 0;
     H->host_alive = 0; lay_ha = 0; lay_ha_tick = p_ticks(); tvc_count = 0;
     lay_on = 1;
     p_call(UCAM_FW_ENC_ONOFF | 1u, 1, 0, 0, 0);
-    H->src_info = (H->src_info & 0x300000u) | 0x40000u | 1u;   /* bit 18: layer-encode mode; source TV */
+    H->src_info = (H->src_info & (3u << 20)) | 0x40000u | 1u;   /* bit 18: layer-encode mode; source TV */
     stall_fw = p_peek32(UCAM_FW_ENC + 0x44); stall_tick = p_ticks();
     return 0;
 }
@@ -520,7 +535,7 @@ static int start_now(u32 code, u32 flags, u32 b)
     H->state = UCAM_ST_RUN; dmb();
     p_poke32(tab + UCAM_FW_CB_FRAME_OFF, (u32)ucam_jpeg_cb);   /* Thumb function: address already has bit 0 */
     u32 tv = p_peek32(UCAM_FW_DISPOBJ_PTR + 4), forced = 0;     /* display objects {LCD, TV} at 0x01d766ac */
-    if ((flags & UCAM_F_FORCE_TV) && tv && p_peek32(tv + UCAM_DISP_IDX_OFF) == 1 && (p_peek32(tv + 0x150) & 0xff000000u) &&
+    if ((flags & UCAM_F_FORCE_TV) && tv && p_peek32(tv + UCAM_DISP_IDX_OFF) == 1 && (p_peek32(tv + 0x150 + UCAM_DSH) & 0xff000000u) &&
         p_peek32(tv + UCAM_DISP_OTYPE_OFF) == 3) {
         p_poke32(tv + UCAM_DISP_OTYPE_OFF, 2); forced = 1;   /* 0x30e95e: not "type 3" -> the TV wrapper is used */
     }
@@ -654,14 +669,14 @@ static int capwin(u32 arg)
 {
     u32 o = cap_disp();
     if (!inited || H->state != UCAM_ST_RUN || H->format != UCAM_FMT_MJPEG || pend || !o) return UCAM_E_STATE;
-    if (!arg) { if (cw_obj == o) { p_poke8(o + 0x140, 1); cw_obj = 0; } return 0; }
+    if (!arg) { if (cw_obj == o) { p_poke8(o + 0x140 + UCAM_DSH, 1); cw_obj = 0; } return 0; }
     u32 x = (arg & 0xffu) * 8, y = (arg >> 8 & 0xffu) * 8, w = (arg >> 16 & 0xffu) * 8, h = (arg >> 24) * 8;
     if (!w || !h) return UCAM_E_CFG;
-    p_poke32(o + 0x138, x | y << 16); p_poke32(o + 0x13c, w | h << 16); p_poke8(o + 0x140, 0);
+    p_poke32(o + 0x138 + UCAM_DSH, x | y << 16); p_poke32(o + 0x13c + UCAM_DSH, w | h << 16); p_poke8(o + 0x140 + UCAM_DSH, 0);
     cw_obj = o;
     return 0;
 }
-static void capwin_off(void) { if (cw_obj) { p_poke8(cw_obj + 0x140, 1); cw_obj = 0; } }
+static void capwin_off(void) { if (cw_obj) { p_poke8(cw_obj + 0x140 + UCAM_DSH, 1); cw_obj = 0; } }
 /* b38: stall record + self-heal. A 10-min run with no HUD froze after ~197 s (camera alive, encoder feed stops, USB
  * wedges ~2-3 s later), so what the camera looked like is written to the card (a:\UCAMSTAL.TXT, through NOVA's file
  * gate) 1 s into a stall, before the USB link dies; then NOVA tries to re-arm the pipeline step by step and logs each

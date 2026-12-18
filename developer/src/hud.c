@@ -14,7 +14,11 @@
  * now carries the HUD composition. */
 #define OSD0        0x0564cd00u
 #define OSD1        0x059d0d00u
+#ifdef NOVA_G80
+#define OSD_STRIDE  4096u          /* port13 G80: bytes (1024 px) */
+#else
 #define OSD_STRIDE  5120u          /* bytes (1280 px) */
+#endif
 #define SCRTAB      0x03dc3058u    /* LCD screen entry; +0x2c -> screen-surface record */
 #define SHADOW_D    0x01d93640u    /* register shadow: UI-plane source address (bus handle) */
 #define TVSCREEN    0x03c0543cu    /* s32 [0x3c05420+0x1c]: -1 = no TV/HDMI output */
@@ -93,12 +97,41 @@ static u32 rows_write(u32 fb, int x, int y, int w, int r0, int r1, const u32 *sr
     return hsh;
 }
 
+#ifdef NOVA_G80
+/* 18 Dec 2026: dim a native element in place (the camera's ISO, which NOVA's Smooth ISO makes a setting, not the real
+ * ISO). OSD word 0xRRGGBBAA: colour scaled by k/256, alpha kept; empty pixels become a translucent box. undo = the
+ * inverse (box -> empty, colour scaled back up). Returns the hash of the words written, like rows_write. */
+#define DIM_BOX 0x00000078u
+static u32 rows_dim(u32 fb, int x, int y, int w, int h, u32 k, int undo, u32 *any)
+{
+    u32 hsh = HASH0, a = 0;
+    for (int r = 0; r < h; r++) {
+        u32 *d = (u32 *)(fb + (u32)(y + r) * OSD_STRIDE + (u32)x * 4);
+        DC_CLEAN_INV(d, (u32)w * 4);
+        for (int i = 0; i < w; i++) {
+            u32 v = d[i], al = v & 255u, c[3];
+            if (undo && v == DIM_BOX) v = 0;
+            else if (!undo && !al) v = DIM_BOX;
+            else if (al) {
+                for (int j = 0; j < 3; j++) { u32 q = (v >> (24 - 8 * j)) & 255u; q = undo ? q * 256u / k : q * k >> 8; c[j] = q > 255u ? 255u : q; }
+                v = c[0] << 24 | c[1] << 16 | c[2] << 8 | al;
+            }
+            d[i] = v; a |= v; hsh = (hsh ^ v) * 0x01000193u;
+        }
+        dcache_clean(d, (u32)w * 4);
+    }
+    if (any) *any |= a;
+    return hsh;
+}
+#endif
+
 /* ---------------- visibility ---------------- */
 static int hidden_reason_now(void)
 {
     if (suspended) return HUD_HIDE_OFF;
     if (disp_owned()) return HUD_HIDE_MENU;                              /* NOVA's own menu owns the whole screen */
-    if ((int)p_peek32(TVSCREEN) != -1) return HUD_HIDE_TV;             /* HDMI/TV: different raster, not handled */
+    if ((int)p_peek32(TVSCREEN) != -1) return HUD_HIDE_TV;
+                /* HDMI/TV: different raster, not handled */
     if (p_peek32(UI_APP) != 1) return HUD_HIDE_APP;                      /* menu, Q.MENU, playback, popups */
     u16 scr = p_peek16(UI_SCREEN);
     if (scr != 0x1001) return HUD_HIDE_SCREEN;
@@ -126,17 +159,39 @@ static int owner(hud_elem *e, u32 fb, int b, int x, int y, int w, int h)
 static void erase_in(hud_elem *e, u32 fb, int b)
 {
     if (!e->bw[b]) return;
-    if (owner(e, fb, b, e->bx[b], e->by[b], e->bw[b], e->bh[b]) == OWN_OURS) rows_write(fb, e->bx[b], e->by[b], e->bw[b], 0, e->bh[b], 0, 0, 0, 0);
+    if (owner(e, fb, b, e->bx[b], e->by[b], e->bw[b], e->bh[b]) == OWN_OURS)
+#ifdef NOVA_G80
+        { if (e->dimk) rows_dim(fb, e->bx[b], e->by[b], e->bw[b], e->bh[b], e->dimk, 1, 0); else
+#endif
+        rows_write(fb, e->bx[b], e->by[b], e->bw[b], 0, e->bh[b], 0, 0, 0, 0);
+#ifdef NOVA_G80
+        }
+#endif
     e->bw[b] = 0; e->bunk[b] = 0;
 }
+#ifdef NOVA_G80
+static void dim_in(hud_elem *e, u32 fb, int b)     /* hook, or the task with the lock: dim once per native redraw */
+{
+    int o = owner(e, fb, b, e->x, e->y, e->w, e->h);
+    if (o != OWN_NATIVE) { if (o == OWN_FREE) e->bw[b] = 0; return; }   /* nothing shown there / already dimmed */
+    u32 any = 0, hs = rows_dim(fb, e->x, e->y, e->w, e->h, e->dimk, 0, &any);
+    e->bx[b] = e->x; e->by[b] = e->y; e->bw[b] = e->w; e->bh[b] = e->h; e->bseq[b] = e->seq; e->bunk[b] = 0; e->bhash[b] = hs;
+}
+#endif
 /* hook path: whole element in one go (GPU idle, buffer not displayed) */
 static void compose_in(hud_elem *e, u32 fb, int b, u32 now)
 {
     int show = e->want && e->placed && (int)(now - e->yield_until) >= 0;
     if (e->bw[b] && (!show || e->bx[b] != e->x || e->by[b] != e->y || e->bw[b] != e->w || e->bh[b] != e->h)) erase_in(e, fb, b);
     if (!show) return;
+#ifdef NOVA_G80
+    if (e->dimk) { dim_in(e, fb, b); return; }
+#endif
     int o = owner(e, fb, b, e->x, e->y, e->w, e->h);
-    if (o == OWN_NATIVE) { e->yield_until = now + 250; e->n_yield++; ST.yields++; e->bw[b] = 0; return; }
+    if (o == OWN_NATIVE && !e->force) { e->yield_until = now + 250; e->n_yield++; ST.yields++; e->bw[b] = 0; return; }
+#ifdef NOVA_G80
+    if (o == OWN_FREE && e->over) { e->bw[b] = 0; return; }
+#endif
     u32 k = e->pub & 1; const u32 *s = e->spr[k];
     u32 sq = e->seq;
     u32 any = 0, hs = rows_write(fb, e->x, e->y, e->w, 0, e->h, e->solid ? 0 : s, HASH0, &any, e->solid);
@@ -234,10 +289,18 @@ static void task_write(hud_elem *e, u32 now)
         lock_rel(); irq_restore(irq);
     }
     if (!show) return;
+#ifdef NOVA_G80
+    if (e->dimk) { u32 irq; if (!task_lock(&irq)) return;              /* one go under the lock: a cut dim would dim twice */
+        if (swaps == s0 && osd_front() == fb) dim_in(e, fb, b);
+        lock_rel(); irq_restore(irq); return; }
+#endif
     if (e->bw[b] && e->bseq[b] == e->seq && e->bx[b] == e->x && e->by[b] == e->y) return;   /* already current */
     /* 2. ownership check (read-only, no lock: the hook never writes the displayed buffer) */
     int o = owner(e, fb, b, e->x, e->y, e->w, e->h);
-    if (o == OWN_NATIVE) { e->yield_until = now + 250; e->n_yield++; ST.yields++; return; }
+    if (o == OWN_NATIVE && !e->force) { e->yield_until = now + 250; e->n_yield++; ST.yields++; return; }
+#ifdef NOVA_G80
+    if (o == OWN_FREE && e->over) return;
+#endif
     if (swaps != s0) return;
     /* 3. write in chunks; each chunk under the lock with IRQs off; abort if a swap happened */
     u32 k = e->pub & 1; const u32 *s = e->spr[k]; u32 sq = e->seq, hs = HASH0, any = 0;
@@ -294,9 +357,17 @@ int hud_style(void)
     if (m == 11 || m == 12 || m == 13) st |= HUD_ST_GAUGE;
     if (m == 3 || m == 13) st |= HUD_ST_HIST;
     if (m == 10) return 0;                                               /* monitor-info black screen: no live view */
+#ifdef NOVA_G80
+    u8 mode = p_peek8(S2_BASE + 0x3c0);                                 /* port13 G80: S2 mode field moved (+0x78) */
+#else
     u8 mode = p_peek8(S2_BASE + 0x348);
+#endif
     if (mode == 0x27 || mode == 0x34 || mode == 0x49) st |= HUD_ST_MOVIE;
+#ifdef NOVA_G80
+    if (p_peek8(S2_BASE + 0x449) || p_peek8(S2_BASE + 0x973)) st |= HUD_ST_REC;   /* port13 G80: fields moved (gx80_state.h ST_S2_REC) */
+#else
     if (p_peek8(S2_BASE + 0x3d1) || p_peek8(S2_BASE + 0x8f7)) st |= HUD_ST_REC;
+#endif
     if (p_peek8(S2_BASE + 0x24)) st |= HUD_ST_LVF;
     if (p_peek8(S_BASE + ((st & HUD_ST_LVF) ? 0x1c1 : 0x1c2)) == 0) st |= HUD_ST_VF_STYLE;
     return st;
@@ -314,6 +385,9 @@ void hud_image_rect(int *x0, int *y0, int *x1, int *y1)
 static int touch_boxes(int *xywh, int max)
 {
     int n = 0;
+#ifdef NOVA_G80
+    (void)xywh; (void)max; return n;          /* port13: TOUCH_REC (native hit regions) not mapped on G80: no yield boxes */
+#endif
     for (int i = 0; i < TOUCH_N && n < max; i++) {
         u32 r = TOUCH_REC + (u32)i * 0x254;
         u16 grp = p_peek16(r), code = p_peek16(r + 2); u8 cnt = p_peek8(r + 4);
@@ -348,6 +422,66 @@ static int free_at(hud_elem *self, int x, int y, int w, int h)
     return 1;
 }
 int hud_rect_free(int x, int y, int w, int h) { nbn = hud_native_boxes(nb, 32); return free_at(0, x, y, w, h); }
+#ifdef NOVA_G80
+/* port13 G80: the native layout is not the GX80's (NB_INFO): the chip goes to the highest free spot in the top centre,
+ * judged by the pixels of the displayed OSD buffer with a 4 px margin (our own chip pixels count as free; every other
+ * pixel, native or NOVA, as taken), and is re-placed while it is shown (g80_chip_tick). No spot: not shown. */
+static int g80_px_free(hud_elem *self, u32 fb, int x, int y, int w, int h)
+{
+    int x0 = x - 4, y0 = y - 4, x1 = x + w + 4, y1 = y + h + 4, b = bufidx(fb);
+    if (x0 < 0 || y0 < 0 || x1 > SCR_W || y1 > SCR_H) return 0;
+    for (int r = y0; r < y1; r++) {
+        u32 *p = (u32 *)(fb + (u32)r * OSD_STRIDE);
+        DC_CLEAN_INV(p + x0, (u32)(x1 - x0) * 4);
+        for (int i = x0; i < x1; i++) if (p[i]) {
+            if (self->bw[b] && i >= self->bx[b] && i < self->bx[b] + self->bw[b] && r >= self->by[b] && r < self->by[b] + self->bh[b]) continue;
+            /* our own chip where it stands now also counts as free in a buffer whose bookkeeping says otherwise (a write
+             * cut by a swap): seen on the camera as "no spot" -> chip hidden -> found again -> shown, i.e. flashing */
+            if (self->want && i >= self->x && i < self->x + self->w && r >= self->y && r < self->y + self->h) continue;
+            return 0;
+        }
+    }
+    return 1;
+}
+/* spots where the chip had to give way to a native element (a blinking icon, a filter name that comes and goes) stay
+ * blocked for 4 s, so the chip does not hop back and flash */
+#define G80_NBLK 4
+static struct { int y0, y1; u32 until; } g80_blk[G80_NBLK];
+static int g80_blocked(int y, int h, u32 now)
+{
+    for (int i = 0; i < G80_NBLK; i++) if ((int)(g80_blk[i].until - now) > 0 && y < g80_blk[i].y1 && g80_blk[i].y0 < y + h) return 1;
+    return 0;
+}
+static void g80_block(int y, int h, u32 now)
+{
+    int k = 0;
+    for (int i = 1; i < G80_NBLK; i++) if ((int)(g80_blk[i].until - g80_blk[k].until) < 0) k = i;   /* replace the oldest */
+    g80_blk[k].y0 = y - 4; g80_blk[k].y1 = y + h + 4; g80_blk[k].until = now + 4000;
+}
+static void g80_chip_place(hud_elem *e)
+{
+    u32 fb = osd_front(), now = p_ticks(); int cx = ((SCR_W - e->w) / 2) & ~(HUD_ALIGN - 1), ny = -1;
+    if (fb) for (int y = 8; y <= 120 && ny < 0; y += 4) if (!g80_blocked(y, e->h, now) && g80_px_free(e, fb, cx, y, e->w, e->h)) ny = y;
+    u32 irq; hud_lock(&irq);
+    if (ny >= 0) { e->x = cx; e->y = ny; e->placed = 1; } else e->placed = 0;
+    hud_unlock(irq);
+}
+static void g80_chip_tick(u32 now)
+{
+    static u32 t_last, ny_last;
+    for (int i = 0; i < n_elem; i++) if (E[i].slot == HUD_SLOT_CHIP) {
+        hud_elem *e = &E[i];
+        if (e->n_yield != ny_last) {                                     /* gave way: block that spot, move now */
+            ny_last = e->n_yield;
+            if (e->placed) g80_block(e->y, e->h, now);
+            if (e->want) { g80_chip_place(e); t_last = now; }
+        }
+    }
+    if ((int)(now - t_last) < 700) return;
+    t_last = now;
+    for (int i = 0; i < n_elem; i++) if (E[i].slot == HUD_SLOT_CHIP && E[i].want) g80_chip_place(&E[i]);
+}
+#endif
 int hud_layout(void)
 {
     int st = hud_style(), placed = 0;
@@ -359,7 +493,11 @@ int hud_layout(void)
         const pos *c = 0; int nc = 0, fx = -1, fy = -1;
         switch (e->slot) {
         case HUD_SLOT_AUDIO: if (st & HUD_ST_MOVIE) { c = C_AUDIO_MOVIE; nc = 2; } else { c = C_AUDIO_PHOTO; nc = 2; } break;
+#ifdef NOVA_G80
+        case HUD_SLOT_CHIP:  g80_chip_place(e); placed += e->placed; continue;
+#else
         case HUD_SLOT_CHIP:  if (st & HUD_ST_INFO_OFF) { c = C_CHIP_NOINFO; nc = 2; } else { c = C_CHIP_INFO; nc = 2; } break;
+#endif
         case HUD_SLOT_SCOPE: c = C_SCOPE; nc = 3; break;
         case HUD_SLOT_FRAME_T: fx = 0; fy = 0; break;                    /* the firmware never draws in the 0..7 px margin (safe area 8..712 x 8..472) */
         case HUD_SLOT_FRAME_B: fx = 0; fy = SCR_H - e->h; break;
@@ -444,6 +582,9 @@ void hud_tick(u32 now)
     if (!installed) return;
     int st = hud_style();
     if (st != cur_style) { cur_style = st; hud_layout(); }
+#ifdef NOVA_G80
+    g80_chip_tick(now);
+#endif
     for (int i = 0; i < n_elem; i++) {
         hud_elem *e = &E[i];
         if (e->dirty && e->want && e->draw) {                            /* render into the unpublished sprite buffer */

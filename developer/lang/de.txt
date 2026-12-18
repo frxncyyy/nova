@@ -1756,8 +1756,8 @@ Open gate off: Rec Quality was changed
 Open gate off: 4K Photo selected (shares the sensor window)
 = Open Gate aus: 4K Foto gewählt (nutzt dasselbe Sensorfenster)
 
-NOVA skipped the last start: the one before did not finish
-= NOVA hat den letzten Start übersprungen: der davor wurde nicht beendet
+NOVA skipped one start (safety)
+= NOVA hat einen Start übersprungen (Schutz)
 
 Exposure aids
 = Belichtungshilfen

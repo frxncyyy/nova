@@ -79,12 +79,30 @@ def script(name: str) -> Path:
     return repo_root() / SCRIPTS[name]
 
 
-def bundled_nova():
+def _nova_zip_firmwares(zip_path: Path) -> list:
+    """The camera firmware labels a NOVA release zip is built for, from its manifest. [] if it cannot be read."""
+    import json
+    import zipfile
+    try:
+        with zipfile.ZipFile(zip_path) as z:
+            fw = json.loads(z.read("NOVA-MANIFEST.json").decode("utf-8")).get("firmware", "1.2")
+    except (OSError, KeyError, ValueError, zipfile.BadZipFile):
+        return []
+    return [str(x) for x in fw] if isinstance(fw, list) else [str(fw)]
+
+
+def bundled_nova(label: str = None):
     """The NOVA release shipped with the installer (data/nova/NOVA-<version>.zip; GX80_NOVA_ZIP overrides). The final
-    card step installs it when no --nova is given. One release serves firmware 1.2 and 1.3 (card dispatcher)."""
+    card step installs it when no --nova is given. One release serves firmware 1.2 and 1.3 (GX80 card dispatcher);
+    the G80 has its own release. When `label` is given (the camera's firmware label), only a release whose manifest
+    lists that firmware is returned, so a GX80 zip is never offered to a G80 or the other way round."""
     env = os.environ.get("GX80_NOVA_ZIP")
     if env:
         return Path(env) if Path(env).is_file() else None
     d = INSTALLER_DIR / "data" / "nova"
     zips = sorted(d.glob("NOVA-*.zip")) if d.is_dir() else []
-    return zips[-1] if len(zips) == 1 else (max(zips, key=lambda p: p.stat().st_mtime) if zips else None)
+    if label is not None:
+        zips = [z for z in zips if label in _nova_zip_firmwares(z)]
+    if not zips:
+        return None
+    return zips[-1] if len(zips) == 1 else max(zips, key=lambda p: p.stat().st_mtime)

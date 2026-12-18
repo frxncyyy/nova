@@ -87,6 +87,10 @@ int og_set(int mode)
 {
     if (mode == OG_OFF) { if (!applied) return 0; if (p_recording()) return -2; restore_all(); return 0; }
     if (applied) return 0;
+#ifdef NOVA_G80
+    /* G80: none of these sites is verified yet (several map to unrelated code whose own bytes would pass the guard). */
+    return -1;
+#endif
     if (p_recording()) return -2;
     if (p_peek8(0x01f600c8 + 0x15c) != 5) return -3;                       /* Rec Format MP4 */
     if (drive_4kphoto()) return -4;                                          /* case 5 belongs to 4K Photo then */

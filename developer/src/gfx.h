@@ -32,6 +32,10 @@ int  g_textb_c(const font *f, int xc, int y, const char *s, u32 c, int track);
 int  g_textb_r(const font *f, int xr, int y, const char *s, u32 c, int track);
 int  g_textb_fit(const font *f, int x, int y, const char *s, u32 c, int track, int maxw);   /* cut with an ellipsis */
 void g_upper(char *d, const char *s, int n);                       /* phase 4: translated, upper case (UTF-8, Latin / Cyrillic / Greek) */
+#ifdef NOVA_G80
+int  g_text_blob(const font *f, const u8 *blob, int x, int ytop, const char *s, u32 c, int draw);
+extern const font F_EVS; extern const unsigned char evfont_blob[];
+#endif
 int  g_textb_cfit(const font *f, int xc, int y, const char *s, u32 c, int track, int maxw);
 void g_disc(int cx8, int cy8, int r8, u32 c);                     /* anti-aliased; centre and radius in 1/256 px */
 void g_ring(int cx8, int cy8, int r8, int t8, u32 c);
