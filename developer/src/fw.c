@@ -20,7 +20,11 @@ int ovl_init(void); void ovl_tick(u32 now); void ovl_menu(int open); void ovl_ba
 void pages_init(void);
 #define OSD0 0x0564cd00u
 #define OSD1 0x059d0d00u
+#ifdef NOVA_G80
+#define OSD_STRIDE 4096                     /* port13 G80: OSD planes are 1024 x 768 (screen struct 0x400 x 0x300, buffers 0x300000 apart) */
+#else
 #define OSD_STRIDE 5120
+#endif
 #define BAND_H 48
 #define KEY_SITE 0x1651da
 #define FW_REDRAW 0x002bd114u                  /* night 4: UI redraw request (menu handler tail), used at the hand-back */
@@ -79,6 +83,18 @@ void p_poke8(u32 a, u8 v) { if (nj_on) nj_note(a, &v, 1, 0); *(volatile u8 *)a =
  * a 4-byte patch is written as one store when aligned (two halfword stores otherwise), the caller keeps every patch inside one 64-byte
  * cache line, and the instruction caches of all cores are invalidated with the inner-shareable operation. */
 extern void nv_store32(u32 addr, u32 value); extern void nv_icache_all(void);
+#ifdef NOVA_G80
+u32 p_thumb_b_target(u32 a)
+{
+    u32 h1 = p_peek16(a), h2 = p_peek16(a + 2);
+    if ((h1 & 0xf800) != 0xf000 || (h2 & 0x9000) != 0x9000) return 0;     /* BL (11x1) or B.W T4 (10x1) */
+    u32 s = (h1 >> 10) & 1, j1 = (h2 >> 13) & 1, j2 = (h2 >> 11) & 1, i1 = 1 ^ (j1 ^ s), i2 = 1 ^ (j2 ^ s);
+    u32 off = (s << 24) | (i1 << 23) | (i2 << 22) | ((h1 & 0x3ff) << 12) | ((h2 & 0x7ff) << 1);
+    if (s) off |= 0xfe000000u;
+    return a + 4 + off;
+}
+int p_stale_own(u32 a) { u32 t = p_thumb_b_target(a); return t >= 0x822000u && t < 0x91f000u; }
+#endif
 void p_code_patch(u32 addr, const u8 *b, u32 n)
 {
     nj_note(addr, b, n, 1);                                               /* b18: journal first (warm restart) */
@@ -194,6 +210,33 @@ volatile u32 nova_block_flip;
 void p_key_inject(u32 m) { inject_mask = m; }
 static const u32 COMBO_KEY[3] = { K_MENU, K_DISP, K_FN1 };
 #define HOLD_SCANS 55                      /* about 0.55 s */
+#ifdef NOVA_G80
+/* port13 G80: keep the camera awake while the NOVA / S9 menu is used. The key task posts every key change to the UI task
+ * as message 0xd2001 (mailbox 0x9d, received at 0xa1d2c) through 0x1de120(key state, 0x54 bytes) right after the scan
+ * (0x1df2a0); that message is what restarts Auto LVF/Monitor Off. NOVA hides the keys while its menu is open, so nothing
+ * was posted and the monitor went dark after its timeout during S9 use. Here, at most once a second while NOVA keys
+ * arrive, the same message with NO key down (activity, never a press). Sent from NOVA's own task: the first try called
+ * it from inside the key hook (key task, nested under key_tramp/key_after) and the camera rebooted, most likely the
+ * key task's stack. Written as a shift so mkg80 leaves the G80 address alone. */
+#define G80_KEY_POST  (0x1de12u << 4)                      /* 0x1de120: push {r4,r5,lr}; sub sp,#0x14 */
+#define G80_KEY_CUR   ((0x202abau << 4) | 4u)                      /* the key task's current key state (0x202ab54 + 0x50), 0x54 B */
+/* NOT zeros: the state also holds the mode dial / switch positions (+0x30 = 0x10000053, +0x38 = 0x00120000 live); an
+ * all-zero copy read as a mode change and the camera restarted its shooting app (second try). The current state while
+ * NOVA's menu is open has no button down (the hook hides them), so a copy of it is "no press, same dial". */
+static u32 g80_keys[0x54 / 4];
+volatile u32 g80_awake_posts, g80_awake_t;
+static void g80_keep_awake(u32 now)
+{
+    if (now - g80_awake_t < 1000u) return;
+    g80_awake_t = now;
+    if (p_peek32(G80_KEY_POST) != 0xb085b530u) return;
+    for (u32 k = 0; k < 0x54 / 4; k++) g80_keys[k] = p_peek32(G80_KEY_CUR + 4 * k);
+    if (!g80_keys[12]) return;                             /* +0x30 never 0 in a real state: wrong address, stay out */
+    for (u32 k = 0; k < 12; k++) g80_keys[k] = 0;          /* button words: none down, whatever the scan saw */
+    p_call(G80_KEY_POST | 1, (u32)g80_keys, 0, 0, 0);
+    g80_awake_posts++;
+}
+#endif
 void key_after(u32 *ks)
 {
     u32 raw = ks[0]; S.scans++; S.raw_keys = raw; S.keys_seen |= raw;
@@ -207,9 +250,16 @@ void key_after(u32 *ks)
         if (pressed) { q_push(pressed); rep_scans = 0; }
         else if (raw & (K_UP | K_DOWN | K_LEFT | K_RIGHT)) { if (++rep_scans > 40 && (rep_scans % 9) == 0) q_push(raw & (K_UP | K_DOWN | K_LEFT | K_RIGHT)); }
         else rep_scans = 0;
+#ifdef NOVA_G80
+        { int d = -(*(volatile i16 *)((u8 *)ks + 0x28)), f = -(*(volatile i16 *)((u8 *)ks + 0x2c));   /* port13 G80: rear, front deltas, + = right */
+          if (d) q_push(menu_compact() ? (d > 0 ? K_RIGHT : K_LEFT) : (d > 0 ? K_DOWN : K_UP));
+          if (f) q_push((menu_compact() ? (f > 0 ? K_RIGHT : K_LEFT) : (f > 0 ? K_DOWN : K_UP)) | (f > 0 ? K_FD_NEXT : K_FD_PREV));   /* S9: front dial = pages */
+          *(volatile i16 *)((u8 *)ks + 0x28) = 0; *(volatile i16 *)((u8 *)ks + 0x2c) = 0; }
+#else
         { int d = *(volatile i16 *)((u8 *)ks + 0x26) + *(volatile i16 *)((u8 *)ks + 0x2a);                 /* dials scroll the menu and are hidden from the camera */
           if (d) q_push(menu_compact() ? (d > 0 ? K_RIGHT : K_LEFT) : (d > 0 ? K_DOWN : K_UP));   /* peek: the dial changes the value (Synchro Scan etc.) */
           *(volatile i16 *)((u8 *)ks + 0x26) = 0; *(volatile i16 *)((u8 *)ks + 0x2a) = 0; }
+#endif
         prev_raw = raw; ks[0] = 0; ks[1] = 0;                           /* the camera sees no buttons while the menu is open */
         replay_scans = 0; hold_scans = 0; combo_fired = 0;              /* natm2: a replay still pending from before NOVA opened is stale: it must
                                                                            never reach the camera later (it confirmed the next S9 hand-over screen) */
@@ -290,6 +340,10 @@ int p_ui_call(u32 fn, u32 a0, u32 a1, u32 a2, u32 a3) { if (ui_hook_enable() < 0
 static void sleep_ms(u32 ms) { S.heartbeat = 0; disp_alive(); dly_tsk(ms ? ms : 1); }   /* also declared above p_block_flip */
 int p_cinelike(int on)
 {
+#ifdef NOVA_G80
+    if (on) return -1;    /* port13 G80: cinelike_enable's cleanup rewrites every pointer in 0x7d0000..0x920000 (G80 firmware data
+                           * up to 0x8215f6 lies there) and uses unresolved v1.2 RAM tables (MENU_REF_DATA): off until ported */
+#endif
     if (on) { if (ui_hook_enable() < 0) return -1; return cinelike_enable() < 0 ? -2 : 1; }
     if (cinelike_active()) { int t = cinelike_disable(0); (void)t; (void)sleep_ms; }
     return 0;
@@ -314,6 +368,9 @@ int touch_after(int r)
 int p_touch_enable(int on)
 {
     static const u8 ORIG[4] = {0xed, 0xf1, 0x75, 0xfe};                 /* bl 0x3700f6 */
+#ifdef NOVA_G80
+    if (!touch_hooked && p_stale_own(0x182408)) p_code_patch(0x182408, ORIG, 4);   /* an earlier build's touch hook: restore the bl */
+#endif
     if (on && !touch_hooked) {
         if (p_peek32(0x182408) != 0xfe75f1edu) return -1;
         u32 dst = (u32)&touch_tramp & ~1u, off = dst - (0x182408 + 4);
@@ -442,25 +499,62 @@ static int fw_ready(void)
     return sw == 0xb5704a40u || (sw & 0xd000f800u) == 0x9000f000u;   /* b18: B.W (T4) identity bits only: J1/J2 (hw2 bits 13/11) are
                                                                                  offset bits, a backward b.w (S=1, J1=J2=1) reads 0xb8xx */
 }
+#ifdef NOVA_G80
+static int key_hook_site_ok(void) { return p_stale_own(KEY_SITE) || p_peek32(KEY_SITE) == 0xfed2f7ffu; }   /* bl 0x164f82, original */
+#else
 static int key_hook_site_ok(void) { return p_peek32(KEY_SITE) == 0xfed2f7ffu; }   /* bl 0x164f82, original */
+#endif
 int nova_running(void) { return nova_boot.stage >= NB_RUNNING && nova_boot.stage < NB_SKIPPED; }
 int feat_boot_chip_pending(void);
 static void boot_pump(void) { if (feat_boot_chip_pending()) {   /* b19: also before the HUD composes (installs it) */ for (int i = 0; i < 3; i++) { ovl_tick(sys_ticks()); boot_led_tick(sys_ticks()); dly_tsk(30); } } }   /* let the GUI task present a frame of the chip */
+#ifdef NOVA_G80
+/* port13 G80 bring-up breadcrumbs (debug): fixed RAM outside the image and the BSS (0x90fe00: above _end, below the
+ * journal; never loaded, never cleared), cache-cleaned per write, so a power-switch restart after a crash keeps them and
+ * the next (skipped) start's mailbox lets the PC read where the crashed start stopped.
+ * [0] 'BCRB' [1] last step [2] ticks at it [3] WAIT polls [4] starts counted; [8..15] the previous start's [0..7].
+ * (G80 RAM does not survive the power switch: [8..15] only helps across a card re-mount.) */
+#define G80_NOJOURNAL 0                  /* port13 G80: journal on (mkg80 moves NJ_AT to 0x918000, above NOVA's _end, below the
+                                            breadcrumbs 0x91f000); uh_run replays it at the next entry */
+#define BC ((volatile u32 *)0x0091f000u)   /* above relocated NOVA (_end <= 0x91f000) */
+static void bc_put(int i, u32 v) { BC[i] = v; __asm__ volatile("mcr p15, 0, %0, c7, c10, 1\n dsb" :: "r"((u32)&BC[i] & ~31u) : "memory"); }
+static void bc_step(u32 s) { bc_put(2, sys_ticks()); bc_put(1, s); }
+static void bc_entry(void)
+{
+    u32 n = BC[0] == 0x42524342u ? BC[4] + 1 : 1;
+    for (int i = 0; i < 8; i++) bc_put(8 + i, BC[i]);
+    for (int i = 0; i < 8; i++) bc_put(i, 0);
+    bc_put(0, 0x42524342u); bc_put(4, n);
+}
+#else
+#define bc_put(i, v) ((void)0)
+#define bc_step(s) ((void)0)
+#define bc_entry() ((void)0)
+#define G80_NOJOURNAL 0
+#endif
 static void nova_bringup(int first)
 {
     nova_boot.stage = NB_INIT; nova_boot.t_init = sys_ticks(); boot_led(NB_INIT);
-    if (first) { g_init(band); g_band(band, 0, BAND_H); feat_init(); pages_init(); }
-    boot_progress(1); boot_pump();                                       /* the start-up chip appears (settings are known now) */
-    q_head = q_tail = 0; S.open = 0; S.heartbeat = 0; menu_close();
+#ifdef NOVA_G80
+    { extern int nova_unhooked; bc_put(5, (u32)nova_unhooked); }
+#ifdef NOVA_G80
+    { extern u32 nova_s1_unhooked; bc_put(6, nova_s1_unhooked); }                                 /* restored by the stage 1 before the load */
+#endif                                  /* journal entries undone at this entry (uh_run) */
+#endif
+    bc_step(1); if (first) { g_init(band); bc_step(2); g_band(band, 0, BAND_H); bc_step(3); feat_init(); bc_step(4); pages_init(); } bc_step(5);
+    boot_progress(1); bc_step(6); boot_pump(); bc_step(7);                                       /* the start-up chip appears (settings are known now) */
+    q_head = q_tail = 0; S.open = 0; S.heartbeat = 0; menu_close(); bc_step(8);
     nova_block_flip = 0; inject_mask = 0; wait_release = 0; hold_scans = 0; replay_scans = 0; combo_fired = 0;   /* nothing stale after a warm restart */
-    hud_suspend(0); hud_recheck(); disp_reset();                        /* night 4: a warm restart never leaves the screen frozen */
+    hud_suspend(0); bc_step(9); hud_recheck(); bc_step(10); disp_reset(); bc_step(11);                        /* night 4: a warm restart never leaves the screen frozen */
     if (!first) { extern void can_lease_forget(void); lease_forget(); can_lease_forget(); }
-    if (key_hook_site_ok()) S.hook_ok = (u32)install_key_hook();        /* original bytes checked (also after a warm restart) */
+    bc_step(12); if (key_hook_site_ok()) { bc_step(13); S.hook_ok = (u32)install_key_hook(); }        /* original bytes checked (also after a warm restart) */
     else if (!first && (p_peek16(KEY_SITE) & 0xf800) == 0xf000) S.hook_ok = 1;   /* our own bl survived a warm restart */
-    boot_progress(2); boot_pump();
+#ifdef NOVA_G80
+    p_touch_enable(0);                                                   /* restores a stale touch hook (RAM kept over power-off) */
+#endif
+    bc_step(14); boot_progress(2); boot_pump(); bc_step(15);
     nova_boot.stage = NB_RUNNING; nova_boot.t_running = sys_ticks();
-    if (first) feat_boot_apply();                                        /* settings from NOVA.CFG (feat.c: what is and is not re-applied) */
-    boot_progress(3); boot_led(NB_RUNNING);                             /* done: "NOVA ready" chip, LED on for 0.6 s */
+    if (first) feat_boot_apply(); bc_step(16);                                        /* settings from NOVA.CFG (feat.c: what is and is not re-applied) */
+    boot_progress(3); boot_led(NB_RUNNING); bc_step(17);                             /* done: "NOVA ready" chip, LED on for 0.6 s */
 }
 static void nova_task(u32 exinf)
 {
@@ -468,7 +562,7 @@ static void nova_task(u32 exinf)
     nova_boot.stage = NB_WAIT; nova_boot.t_task = sys_ticks(); boot_led(NB_WAIT);
     u32 stable_since = 0, disp_since = 0;
     for (;;) {                                                           /* 1. wait for the firmware */
-        S.loops++; S.heartbeat = 0; mailbox_service(); nova_boot.polls++;
+        S.loops++; S.heartbeat = 0; mailbox_service(); nova_boot.polls++; bc_put(3, nova_boot.polls);
         u32 t = sys_ticks();
         S.raw_keys_boot = p_peek32(0x01fc88bc);                          /* safe start: DISP. held for 1 s while NOVA waits */
         if (S.raw_keys_boot & K_DISP) { if (!disp_since) disp_since = t ? t : 1; if (t - disp_since >= 1000) { nova_boot.safe = 1; nova_boot.stage = NB_SAFE; boot_led(NB_SAFE); break; } }
@@ -479,13 +573,13 @@ static void nova_task(u32 exinf)
     }
     nova_boot.t_lv = sys_ticks();
     if (nova_boot.stage != NB_SAFE) {
-        int mk = first ? boot_marker() : 0;
+        bc_step(0x20); int mk = first ? boot_marker() : 0; bc_step(0x21);
         if (mk == 1) {                                                   /* 2. the previous start never got to "ready" */
             boot_mark("skipped\n"); nova_boot.skipped = 1; nova_boot.stage = NB_SKIPPED; boot_led(NB_SKIPPED);
         } else {
-            if (first) boot_mark("starting\n");
-            nova_bringup(first);                                        /* 3. */
-            if (mk == 2) feat_note(tr("NOVA skipped the last start: the one before did not finish"), 9000);
+            if (first) boot_mark("starting\n"); bc_step(0x22);
+            nova_bringup(first); bc_step(18);                                        /* 3. */
+            if (mk == 2) feat_note(tr("NOVA skipped one start (safety)"), 9000);
         }
     }
     if (!nova_running()) { for (;;) { S.loops++; S.heartbeat = 0; mailbox_service(); boot_led_tick(sys_ticks()); dly_tsk(50); } }   /* skipped / safe start: PC mailbox only */
@@ -501,6 +595,9 @@ static void nova_task(u32 exinf)
         if (nova_boot.stage == NB_RUNNING && now - nova_boot.t_running >= READY_CONFIRM_MS) {   /* stage READY (diagnostics) 10 s after RUNNING */
             nova_boot.stage = NB_READY; nova_boot.t_ready = now; boot_led(NB_READY); }
         boot_led_tick(now);
+#ifdef NOVA_G80
+        if (q_tail != q_head && S.open) g80_keep_awake(now);
+#endif
         while (q_tail != q_head) {
             u32 k = q_keys[q_tail % QN]; q_tail++;
             if (k == 0x80000000u) { menu_open(); dirty = 1; continue; }
@@ -577,21 +674,33 @@ static int task_alive(void)
 }
 /* a word inside the loaded file: it reads 'LOAD' only right after the loader (or the PC) copied the file into RAM */
 __attribute__((section(".loadmark"), used)) volatile u32 nova_loadmark = 0x44414f4cu;
+u32 nova_s1_unhooked;                       /* port13 G80: journal sites the stage 1 restored before loading this build (-1: no valid journal) */
 int nova_unhooked;                         /* b18: sites restored by uh_run() at this entry (-1: a journalled NOVA was alive) */
 __attribute__((section(".text.entry"))) int nova_entry(void *arg)
 {
     (void)arg;
+#ifdef NOVA_G80
+    {   /* port13 G80: put back the firmware program data that the stage 1 (src/g80_stage1.S, at 0x800000) overwrote */
+        extern const unsigned char g80_s1_orig[]; extern const unsigned int g80_s1_len;
+        for (unsigned int i = 0; i < g80_s1_len; i++) ((volatile unsigned char *)0x800000u)[i] = g80_s1_orig[i];
+        for (unsigned int p = 0x800000u; p < 0x800000u + g80_s1_len; p += 32) __asm__ volatile("mcr p15, 0, %0, c7, c10, 1" :: "r"(p) : "memory");
+        __asm__ volatile("dsb" ::: "memory");
+    }
+#endif
     int fresh = nova_loadmark == 0x44414f4cu; nova_loadmark = 0;
     if (task_alive()) return 1;                                         /* card re-inserted: the loader copied the file again;
                                                                            live .data / BSS sit outside the file image (nova.ld) */
     if ((*(volatile u32 *)0x01fc88bc) & K_DISP) return -100;            /* safe start: hold DISP. while the card mounts (also checked
                                                                            later, while NOVA waits for the camera: see nova_task) */
-    int first = fresh || S.magic != MAGIC;
+    bc_entry(); int first = fresh || S.magic != MAGIC;
     int fw = fwid_detect();                                             /* port13: built for NOVA_FW; anything else -> inert */
     /* b18: power-switch restart: RAM (and every patch of the previous NOVA instance) survived, its task did not. Put the
      * firmware back before anything else (unhook.h): with the card dispatcher this already happened before the load;
      * as a direct GX80LDR.BIN payload (or PC load) the loader's copy may already have overwritten the old code that the
      * firmware's tasks still branch into (that window cannot be closed here: use the dispatcher card). */
+#ifdef NOVA_G80
+    u32 s1u = uh_journal_valid((volatile nj_hdr *)NJ_AT, NJ_CAP) ? ((volatile nj_hdr *)NJ_AT)->rsv : 0xffffffffu;   /* sites the stage 1 restored before the load */
+#endif
     int uh = fw == NOVA_FW ? uh_run(fw) : 0;
     if (first) {
         extern u32 __bss_start[], __bss_end[], __data_start[], __data_end[], __data_load[];
@@ -603,13 +712,16 @@ __attribute__((section(".text.entry"))) int nova_entry(void *arg)
     }
     nova_boot.magic = 0x544f4f42u; nova_boot.stage = NB_ENTRY; nova_boot.t_entry = sys_ticks();
     nova_unhooked = uh;
+#ifdef NOVA_G80
+    { extern u32 nova_s1_unhooked; nova_s1_unhooked = s1u; }
+#endif
     nova_boot.flags = (nova_boot.flags & ~0xff00u) | ((u32)fw << 8);
     ck.tskatr = TA_ACT; ck.exinf = (u32)first; ck.task = nova_task; ck.itskpri = 150; ck.stksz = sizeof nova_stack; ck.stk = nova_stack;
     if (fw != NOVA_FW) { nova_boot.stage = NB_WRONGFW; nova_boot.why = 0x46570000u | (u32)fw; ck.task = nova_inert_task; }
     int id = acre_tsk(&ck); S.task_id = (u32)id;
-    if (fw == NOVA_FW && id > 0 && id <= 219) {                         /* b18: a new journal, owned by this task */
+    if (fw == NOVA_FW && id > 0 && id <= 219 && !G80_NOJOURNAL) {                         /* b18: a new journal, owned by this task */
         volatile nj_hdr *j = (volatile nj_hdr *)NJ_AT;
-        j->n = 0; j->overflow = 0; j->gen++; j->tcb = 0x01d004b4u + ((u32)id - 1) * 0x144u; j->task_fn = (u32)nova_task;
+        j->n = 0; j->overflow = 0; j->rsv = 0; j->gen++; j->tcb = 0x01d004b4u + ((u32)id - 1) * 0x144u; j->task_fn = (u32)nova_task;
         j->inv = ~NJ_MAGIC; j->magic = NJ_MAGIC; nj_on = 1;
     }
     return id;                                                          /* nothing else here: no hook, no file, no patch */

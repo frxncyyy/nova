@@ -9,8 +9,10 @@
 
 #ifdef __arm__
 int fn_extra_set(int (*h)(int code));                /* native.c (G9P) */
+void fn_keep(void);                                  /* native.c: re-assert the Open-NOVA Fn slot */
 #else   /* ---- PC simulator: module stubs (the modules themselves are tested on the camera image by emu.py) ---- */
 static int fn_extra_set(int (*h)(int)) { (void)h; return 0; }
+static void fn_keep(void) {}
 int  g9_ae_init(void) { return 0; } int g9_ae_apply(const g9_ae_cfg *c) { (void)c; return 0; } void g9_ae_remove(void) {}
 int  g9_night_init(void) { return 0; } int g9_night_apply(const g9_night_cfg *c) { (void)c; return 0; } void g9_night_remove(void) {} void g9_night_poll(void) {}
 int  g9_night_active(void) { return 0; }
@@ -32,12 +34,22 @@ const char *const G9P_ISOHI[G9P_N_ISOHI] = {"AUTO (3200)", "200", "250", "320", 
     "4000", "5000", "6400", "8000", "10000", "12800", "16000", "20000", "25600"};
 static const u16 ISOHI_V[G9P_N_ISOHI] = {0, 200, 250, 320, 400, 500, 640, 800, 1000, 1250, 1600, 2000, 2500, 3200, 4000, 5000, 6400, 8000, 10000, 12800, 16000, 20000, 25600};
 
+#ifdef NOVA_G80                                             /* the G80 has five Fn buttons (Fn1..Fn5) and touch Fn6..Fn10 */
+static const char *const FN_BTN[] = {"Off", "Fn1", "Fn2", "Fn3", "Fn4", "Fn5", "Touch Fn6", "Touch Fn7", "Touch Fn8", "Touch Fn9", "Touch Fn10"};
+#define FN_SLOT_MAX 9
+#else
 static const char *const FN_BTN[] = {"Off", "Fn1", "Fn2", "Fn3", "Fn4", "Touch Fn5", "Touch Fn6", "Touch Fn7", "Touch Fn8", "Touch Fn9"};
+#define FN_SLOT_MAX 8
+#endif
 static const char *const FN_FUNC[] = {"None", "AF point scope", "Night mode",
     "WB: AWB", "WB: Daylight", "WB: Cloudy", "WB: Shade", "WB: Incandescent", "WB: Flash", "WB: White set 1", "WB: White set 2", "WB: White set 3", "WB: White set 4", "WB: Colour temp.",
     "Style: Standard", "Style: Vivid", "Style: Natural", "Style: Monochrome", "Style: L.Monochrome", "Style: Scenery", "Style: Portrait", "Style: Custom", "Style: Cinelike D", "Style: Cinelike V",
     "Video record", "Rec / playback switch", "Operation lock",
-    "Open NOVA"};                                           /* slim: replaces the separate "Fn button for NOVA" (Interface); the Rating 1..5 entries (cut) are gone */
+    "Open NOVA"
+#ifdef NOVA_G80
+    , "False colour"                                        /* toggles the Live LUT False colour, back to the LUT (or none) before */
+#endif
+    };                                           /* slim: replaces the separate "Fn button for NOVA" (Interface); the Rating 1..5 entries (cut) are gone */
 #define FN_N N(FN_FUNC)
 int g9p_fn_id(int i)
 {
@@ -46,6 +58,9 @@ int g9p_fn_id(int i)
     if (i <= 13) return G9FN_WB_AWB + (i - 3);
     if (i <= 23) return G9FN_PS_STANDARD + (i - 14);
     if (i <= 26) return G9FN_VIDEO_REC + (i - 24);
+#ifdef NOVA_G80
+    if (i == 28) return G9P_FN_FALSE_COLOUR;
+#endif
     return G9P_FN_OPEN_NOVA;                                /* 27: handled here, not by g9_fn_run */
 }
 
@@ -87,7 +102,11 @@ static int ae_apply(void)
     int r = once(&ae_init, g9_ae_init);
     if (r == 0) r = g9_ae_apply(&c);
     if (r < 0) { if (ae_on) g9_ae_remove(); ae_on = 0; st("Auto ISO: ", err_text(r)); return r; }
+#ifdef NOVA_G80
+    ae_on = 1; st("Auto ISO limits set (keep the camera's own ISO upper limit on AUTO)", 0); return 0;
+#else
     ae_on = 1; st("Auto ISO limits set (camera ISO Limit Set must be OFF)", 0); return 0;
+#endif
 }
 void g9p_ae_changed(item *it) { (void)it; ae_apply(); menu_toast(status, 1800); }
 
@@ -123,12 +142,24 @@ static int slot_take(int k, int slot)
     if (fn_slot[k] == slot) return 0;
     slot_release(k);
     if (slot < 0) return 0;
-    if (slot > 8 || slot == fn_slot[k ^ 1]) return G9P_ERR_ARG;                                /* the other assignment */
+    if (slot > FN_SLOT_MAX || slot == fn_slot[k ^ 1]) return G9P_ERR_ARG;                                /* the other assignment */
     u8 m = p_peek8(FN_MIRROR + (u32)slot);
     if (m > 0x67 || (m >= 0x62 && m <= 0x64)) return G9P_ERR_STATE;                            /* not a plain camera function code */
     fn_saved[k] = m; fn_slot[k] = slot;
     p_poke8(FN_MIRROR + (u32)slot, FN_CODE[k]);              /* RAM working copy only: the saved settings (U 0x400df..) stay untouched */
     return 0;
+}
+/* The camera reloads its Fn table working copy from the saved settings (seen on the G80 after a video recording), which
+ * drops our RAM-only code from the slot. Put it back whenever the slot holds a plain camera code again, and take that
+ * code as the one to restore on release (the user may have changed the camera's own Fn setting meanwhile). */
+static void fn_keep_slots(void)
+{
+    for (int k = 0; k < 2; k++) {
+        if (fn_slot[k] < 0) continue;
+        u8 m = p_peek8(FN_MIRROR + (u32)fn_slot[k]);
+        if (m == FN_CODE[k] || m > 0x67 || (m >= 0x62 && m <= 0x64)) continue;
+        fn_saved[k] = m; p_poke8(FN_MIRROR + (u32)fn_slot[k], FN_CODE[k]);
+    }
 }
 int g9p_fn_code(int code)                                    /* UI task */
 {
@@ -137,6 +168,9 @@ int g9p_fn_code(int code)                                    /* UI task */
     int id = g9p_fn_id(*FN_FN_V[k]), r;
     if (!id) return 1;
     if (id == G9P_FN_OPEN_NOVA) { nova_request_open(); r = 1; }                                    /* only flags NOVA's task (UI task context) */
+#ifdef NOVA_G80
+    else if (id == G9P_FN_FALSE_COLOUR) { extern volatile int fc_request; fc_request = 1; r = 1; }   /* NOVA's task switches the LUT */
+#endif
     else r = g9_fn_run(id, 1);
     fn_last_id = id; fn_last_r = r; fn_seq++;
     return 1;
@@ -287,7 +321,7 @@ void g9p_tick(u32 now, int menu_open)
 {
     static u32 slow;
     if (!booted) { booted = 1; if (cfg.g9_boot) { ae_apply(); night_apply(); fn_apply(); } }
-    if (now - slow >= 150) { slow = now; if (night_on) g9_night_poll(); }
+    if (now - slow >= 150) { slow = now; if (night_on) g9_night_poll(); fn_keep_slots(); fn_keep(); }
     if (fn_seq != fn_seq_seen) {                             /* report Fn results from the UI task */
         fn_seq_seen = fn_seq;
         if (fn_last_r < 0 ) feat_note(fn_last_r == G9P_ERR_STATE ? "Fn: not possible in this mode" : "Fn: refused", 1500);

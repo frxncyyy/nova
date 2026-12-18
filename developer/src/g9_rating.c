@@ -360,17 +360,30 @@ void g9r_io_close(void) { if (g_open) { FS_CLOSE(g_fobj); g_open = 0; } }
  * dcf_id {u32 drive, u16 folder, u16 file} for the DCF path builder 0x00ed8dda (format "%s\\%.1s%03d%04d%s").
  * Recording-mode dump: {490, 183} = P1830490 (CERTAIN value; meaning "last numbered file" LIKELY).
  * Folder suffix "_PANA" @0x00052f20 (%.5s) and prefix @0x00052f28 (%.1s -> 'P'), EEPROM mirror 0x49000+0x9f20/0x9f28. */
-u32 g9r_last_shot_id(void) { return p_peek32(0x03e213e0u); }
+#ifdef NOVA_G80
+/* port13 G80 (camera RAM search, 12 Dec 2026): last shot {u16 file 45, u16 folder 108} at 0x3e21460; "_PANA" at 0x4086e
+ * (second copy 0x4506e), file prefix source "PANA" at +6 (G80 layout: 6-byte strings). Written in parts: kept out of
+ * the v1.2 address rewrite. */
+#define G9R_LAST  ((0x3e2146u << 4) | 0u)
+#define G9R_SUF   ((0x4086u << 4) | 0xeu)
+#define G9R_PRE   ((0x4087u << 4) | 0x4u)
+#else
+#define G9R_LAST  0x03e213e0u
+#define G9R_SUF   0x00052f20u
+#define G9R_PRE   0x00052f28u
+#endif
+u32 g9r_last_shot_id(void) { return p_peek32(G9R_LAST); }
+u32 g9r_suffix_addr(void) { return G9R_SUF; }
 int g9r_current_path(char *dst, u32 cap)
 {
     char suf[6]; u32 id = g9r_last_shot_id(), i; int file = (int)(id & 0xFFFF), folder = (int)(id >> 16);
     for (i = 0; i < 5; i++) {
-        u8 c = p_peek8(0x00052f20u + i);
+        u8 c = p_peek8(G9R_SUF + i);
         if (!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_')) return -1;
         suf[i] = (char)c;
     }
     suf[5] = 0;
-    if (p_peek8(0x00052f28u) != 'P') return -1;                            /* builder assumes the 'P' prefix */
+    if (p_peek8(G9R_PRE) != 'P') return -1;                            /* builder assumes the 'P' prefix */
     if (g9_rating_dcf_path(dst, cap, folder, suf, file, "JPG") < 0) return -1;
     if (p_fopen(dst) != 0) return -1;                                      /* RAW-only shot: no JPEG to rate */
     p_fclose();

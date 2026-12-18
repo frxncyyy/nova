@@ -93,6 +93,13 @@ __attribute__((noinline)) static int uh_replay(volatile nj_hdr *j, unsigned int 
 }
 __attribute__((noinline)) static int uh_run(int fw)
 {
+#ifdef NOVA_G80
+    /* port13 G80: replay ONLY this build line's run-time journal (NJ_AT, recorded with G80 sites and G80 original bytes).
+     * The power switch keeps RAM: the previous NOVA build's patches (LUT, look, display, key) still branch into its old
+     * layout, and the first start after every rebuild crashed (hardware, 11 Dec 2026). Never the static table (v1.2 sites
+     * and v1.2 words: it wrote v1.2 bytes over 60 G80 sites -> boot loop) and never the older GX80 journal locations. */
+    (void)fw; return uh_replay((volatile nj_hdr *)NJ_AT, NJ_CAP);
+#endif
     int cnt = uh_replay((volatile nj_hdr *)NJ_AT, NJ_CAP);
     if (cnt < 0) return -1;
     static const unsigned int OLD[4] = { NJ_AT_B24, 0x00906000u, 0x00904000u, NJ_AT_B18 };   /* b24, b21-b23, b20, b18/b19 journals

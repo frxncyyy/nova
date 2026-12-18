@@ -1,0 +1,422 @@
+src	tgt	tier	how	kind	g80_candidates(bsim)	sites
+0x40010	-	manual		settings	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	emu.py:677,src/g9_camset.c:28
+0x40037	-	manual		table	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	src/natmenu_table.inc:436
+0x40058	-	manual		settings	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	emu.py:662,emu.py:664
+0x40067	-	manual		settings	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	test/natm/test_natcommit.py:87
+0x4006b	-	manual		table	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	src/natmenu_table.inc:430
+0x40084	-	manual		table	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	src/natmenu_table.inc:471,src/natmenu_table.inc:472
+0x400df	-	manual		settings	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	emu.py:647,src/native.c:221
+0x4013c	-	manual		table	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	src/natmenu_table.inc:463
+0x401e6	-	manual		table	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	src/natmenu_table.inc:477
+0x40426	-	manual		settings	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	emu.py:390,emu.py:59,test/natm/test_natcommit.py:41,test/natm/test_s9handover.py:43
+0x40428	-	manual		settings	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	emu.py:390,emu.py:59,test/natm/test_natcommit.py:41,test/natm/test_s9handover.py:43
+0x40840	-	manual		settings	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	emu.py:612
+0x40844	-	manual		settings	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	src/g9_folder.c:5
+0x40846	-	manual		settings	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	src/g9_folder.c:6
+0x4084a	-	manual		settings	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	src/g9_folder.c:7
+0x40a22	-	manual		settings	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	src/gx80_state.h:153
+0x40a26	-	manual		settings	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	src/gx80_state.h:152
+0x40e10	-	manual		settings	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	src/g9_camset.c:29
+0x41000	-	manual		settings	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	host/sim.c:44
+0x41010	-	manual		settings	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	src/g9_camset.c:29
+0x41210	-	manual		settings	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	src/g9_camset.c:29
+0x41610	-	manual		settings	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	src/g9_camset.c:29
+0x41c00	-	manual		settings	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	src/g9_camset.c:28
+0x41c04	-	manual		settings	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	src/g9_camset.c:37
+0x41e04	-	manual		settings	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	src/pages.c:247
+0x41fe4	-	manual		settings	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	src/g9_camset.c:15
+0x42010	-	manual		settings	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	src/g9_camset.c:29
+0x42210	-	manual		settings	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	src/g9_camset.c:29
+0x42600	-	manual		settings	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	src/g9_camset.c:28
+0x42648	-	manual		settings	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	src/g9_camset.c:30
+0x42690	-	manual		settings	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	src/g9_camset.c:30
+0x426d8	-	manual		settings	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	src/g9_camset.c:30
+0x42720	-	manual		settings	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	src/g9_camset.c:30
+0x42768	-	manual		settings	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	src/g9_camset.c:30
+0x427b0	-	manual		settings	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	src/g9_camset.c:30
+0x42e00	-	manual		settings	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	src/g9_camset.c:36
+0x44000	-	manual		settings	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	src/g9_camset.c:28
+0x44040	-	manual		settings	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	src/g9_camset.c:39
+0x44200	-	manual		settings	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	src/g9_camset.c:28
+0x44240	-	manual		settings	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	src/g9_camset.c:40
+0x47d50	-	manual		settings	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	emu.py:107
+0x52f20	-	manual		settings	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	emu.py:612,src/expo.c:272,src/g9_folder.c:8,src/g9_rating.c:368
+0x52f28	-	manual		settings	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	src/g9_rating.c:373
+0x60000	-	manual		ref	0x3baf4:1.00;0x3bad6:0.50;0x3bae2:0.43	test/video/emu_video.py:80
+0xbe23e	-	manual		call|patch|ref	0xbf4a0:0.81;0x1fb2c4:0.50;0x297970:0.44	emu.py:959,emu.py:961,emu.py:962,src/feat.c:198
+0xbe240	-	manual		patch|ref|table	0xbf4a0:0.81;0x1fb2c4:0.50;0x297970:0.44	emu.py:1024,src/feat.c:197,src/feat.c:198,src/feat.c:199
+0xd08f6	-	manual		ref	0xeff76:1.00;0xeff3a:1.00;0xeffee:0.58	test/disp/emu_disp.py:91
+0xe3e0e	-	manual		ref	0x1129d8:1.00;0x1129ac:1.00;0xa4b4a:0.30	emu.py:522
+0x23096c	-	manual		call	0x3a4aa0:1.00;0x30e972:1.00;0x30e768:1.00	test/natm/test_natcommit.py:142,test/natm/test_natcommit.py:152,test/natm/test_natcommit.py:73
+0x230aa2	-	manual		call	0x3a4aa0:1.00;0x30e972:1.00;0x30e768:1.00	test/natm/test_natcommit.py:166,test/natm/test_s9handover.py:80
+0x2326da	-	manual		ref	0x23f8f2:0.28;0x23f7f4:0.28;0x2a81ec:0.16	src/natmenu.c:29,src/natmenu.c:62
+0x232952	-	manual		fninfo	0x23f8f2:0.28;0x23f7f4:0.28;0x2a81ec:0.16	src/natmenu_table.inc:559,src/natmenu_table.inc:560
+0x232a52	-	manual		ref	0x23f8f2:0.28;0x23f7f4:0.28;0x2a81ec:0.16	emu.py:374,src/natmenu.c:28,src/natmenu.c:62,test/natm/test_natcommit.py:45,test/natm/test_s9handover.py:47
+0x26775c	-	manual		ref	0x274cf6:0.29;0x172c7c:0.21;0x167b5e:0.19	emu.py:173
+0x278424	-	manual		call	0x286a7a:1.00;0x286a6a:1.00;0x286a44:1.00	src/gx80_state.h:50
+0x2b582c	-	manual		call	0x37ba1c:1.00;0x365e24:1.00;0x30f0dc:1.00	src/disp.c:23
+0x2b6d48	-	manual		ref		src/g9_night.c:51
+0x2d17a0	-	manual		call|ref		test/video/emu_video.py:164,test/video/senslog_emu.py:155
+0x2d17a4	-	manual		ref		test/video/senslog_emu.py:155
+0x2d17c8	-	manual		call		test/video/emu_video.py:165
+0x2d1838	-	manual		call		test/video/emu_video.py:164
+0x2d18c2	-	manual		call		test/video/emu_video.py:164
+0x2d1b2e	-	manual		call		test/video/emu_video.py:164
+0x2d1d28	-	manual		call		test/video/emu_video.py:164
+0x2e9cb4	-	manual		patch|ref	0x170718:1.00;0x151980:1.00;0x1eefc4:0.29	test/video/senslog_emu.py:91,test/video/senslog_emu.py:95,test/video/senslog_emu.py:97,test/video/senslog_emu.py:98,test/video/senslog_emu.py:99
+0x324c2e	-	manual		ref	0x2d2d16:0.33;0x15cdd8:0.33;0x122638:0.33	emu.py:375
+0x3413e2	-	manual		call	0x360052:1.00;0x30a582:0.38;0xd0058:0.38	src/feat.c:262,test/video/emu_video.py:133,test/video/emu_video.py:150,test/video/emu_video.py:45,test/video/emu_video.py:46
+0x365aa2	-	manual		call	0x2dc65c:0.47;0x2de854:0.45;0x2dd684:0.44	src/g9_fnx.c:14
+0x389158	-	manual		table	0x338fb8:1.00;0x3c2eb8:0.33;0x3a1082:0.30	src/native.c:150
+0x392370	-	manual		call	0x24a3b4:0.46;0x265a4c:0.43;0x1fb180:0.43	src/g9_fnx.c:18
+0x3a8c50	-	manual		fninfo	0x3c41c8:1.00;0x3b5c94:1.00;0x3bc9d0:0.50	src/natmenu_table.inc:484
+0x3af5b4	-	manual		fninfo	0x3f363c:1.00;0x3c0330:1.00;0x3c53b4:0.70	src/natmenu_table.inc:565
+0x3b489c	-	manual		fninfo	0x3c55d0:1.00;0x3c5598:1.00;0x3d5a32:0.64	src/natmenu_table.inc:498
+0x3b48d4	-	manual		fninfo	0x3c55d0:1.00;0x3c5598:1.00;0x3d5a32:0.64	src/natmenu_table.inc:497
+0x3bc160	-	manual		table	0x3b24c4:0.46;0x3b1ab8:0.46;0x3e53f4:0.11	src/native.c:150
+0x434128	-	manual		call|ref	0x45300c:1.00;0x452ef8:1.00;0x26dbf4:0.13	emu.py:172,src/disp.c:28,src/hud.c:25,src/usbcam.h:97,test/disp/emu_disp.py:91,test/hud/emu_hud.py:48
+0x467458	-	manual		patch|table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	emu.py:603,emu.py:618,emu.py:619,emu.py:622,src/g9_ae.c:6
+0x467468	-	manual		patch	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	emu.py:603,src/g9_ae.c:7
+0x4674bc	-	manual		patch	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	emu.py:603,src/g9_ae.c:8
+0x5996e8	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:100,src/pstyle.c:60,src/pstyle.c:91
+0x59973c	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	emu.py:789,src/pstyle.c:61,src/pstyle.c:66,src/pstyle.c:67,src/pstyle.c:69,src/pstyle.c:74,+6
+0x599766	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:62,src/pstyle.c:70,src/pstyle.c:75,src/pstyle.c:80,src/pstyle.c:85
+0x599790	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:63,src/pstyle.c:71,src/pstyle.c:76,src/pstyle.c:81,src/pstyle.c:86
+0x5997ba	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:64,src/pstyle.c:72,src/pstyle.c:77,src/pstyle.c:82,src/pstyle.c:87
+0x5997e4	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:65,src/pstyle.c:73,src/pstyle.c:78,src/pstyle.c:83,src/pstyle.c:88
+0x59980e	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:89
+0x599838	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:90
+0x599862	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:69
+0x59988c	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:69
+0x5998b6	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:70
+0x5998e0	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:70
+0x59990a	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:71
+0x599934	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:71
+0x59995e	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:72
+0x599988	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:72
+0x5999b2	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:73
+0x5999dc	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:73
+0x599a06	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:74
+0x599a30	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:74
+0x599a5a	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:75
+0x599a84	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:75
+0x599aae	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:76
+0x599ad8	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:76
+0x599b02	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:77
+0x599b2c	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:77
+0x599b56	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:78
+0x599b80	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:78
+0x599baa	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:79
+0x599bd4	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:79
+0x599bfe	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:80
+0x599c28	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:80
+0x599c52	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:81
+0x599c7c	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:81
+0x599ca6	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:82
+0x599cd0	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:82
+0x599cfa	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:83
+0x599d24	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:83
+0x599d4e	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:68,src/pstyle.c:92,src/pstyle.c:93,src/pstyle.c:94,src/pstyle.c:95
+0x599d78	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:92
+0x599da2	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:93
+0x599dcc	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:94
+0x599df6	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:101,src/pstyle.c:102,src/pstyle.c:103,src/pstyle.c:104
+0x599e20	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:102
+0x599e4a	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:102
+0x599e74	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:103
+0x599e9e	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:103
+0x599ec8	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:104
+0x599ef2	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/pstyle.c:104
+0x599f1c	-	manual		call|table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	emu.py:292,src/feat.h:83,src/pstyle.h:8
+0x59a354	-	manual		call|table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	emu.py:292,src/feat.h:84,src/pstyle.h:10
+0x61b988	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:145
+0x61bad0	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:145
+0x61bc18	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:145
+0x61bd60	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:145
+0x61c3c8	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:145
+0x61c510	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:145
+0x61c658	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:145
+0x61c7a0	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:145
+0x61c8e8	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:145
+0x61ca30	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:145
+0x61cb78	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:146
+0x61ccc0	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:146
+0x61ce08	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:146
+0x61cf50	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:146
+0x61d098	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:146
+0x61d1e0	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:146
+0x61d328	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:146
+0x61d470	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:146
+0x61d5b8	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:146
+0x61d700	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:146
+0x61d848	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:147
+0x61d990	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:147
+0x61dad8	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:147
+0x61dc20	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:147
+0x61e288	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:147
+0x61e3d0	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:147
+0x61e518	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:147
+0x61e660	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:147
+0x61e7a8	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:147
+0x61e8f0	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:147
+0x61ea38	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:148
+0x61eb80	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:148
+0x61ecc8	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:148
+0x61ee10	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:148
+0x61ef58	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:148
+0x61f0a0	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:148
+0x61f1e8	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:148
+0x61f330	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:148
+0x61f478	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:148
+0x61f5c0	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:148
+0x61fc3a	-	manual		patch	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/native.c:138
+0x6b40a8	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/theme2.c:9
+0x6b4564	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/theme2.c:11
+0x6b5b28	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/expo.c:70
+0x6b5b2c	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/expo.c:71
+0x6b5d50	-	manual		patch|table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/expo.c:356,src/expo.c:361,src/expo.c:72,test/video/emu_video.py:120,test/video/emu_video.py:153
+0x6b5dee	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/expo.c:73
+0x6b5e60	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/expo.c:74
+0x6b5fa4	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/expo.c:75
+0x6b5fa8	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/expo.c:76
+0x6b60e0	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/expo.c:80,test/video/emu_video.py:27
+0x6ba3c8	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/expo.c:108
+0x6ba40e	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/expo.c:62
+0x6ba4d0	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/expo.c:63
+0x6ba526	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/expo.c:60,test/video/emu_video.py:43
+0x6ba528	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/expo.c:61,test/video/emu_video.py:39,test/video/emu_video.py:43,test/video/emu_video.py:49,test/video/emu_video.py:94
+0x6ba5bc	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/expo.c:106
+0x6ba864	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/expo.c:110
+0x6ba9d8	-	manual		call|patch|table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/expo.c:356,src/expo.c:361,src/expo.c:81,test/video/emu_video.py:109,test/video/emu_video.py:120,test/video/emu_video.py:130,+1
+0x6ba9dc	-	manual		call|table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/expo.c:82,test/video/emu_video.py:130,test/video/emu_video.py:132
+0x6ba9e0	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/expo.c:83,test/video/emu_video.py:127,test/video/emu_video.py:148
+0x6ba9e4	-	manual		table	0x46635c:1.00;0x4422f4:0.58;0x43c2b8:0.17	src/expo.c:155,src/expo.c:348
+0x7ba324	-	manual		call|table		test/video/emu_video.py:189,test/video/emu_video.py:46
+0x20bb2	0x20bb2	verified	pcode	call|ref	0x211534:1.00;0x211530:1.00;0x29974:1.00	emu.py:523,src/g9grain.c:123
+0x29744	0x29958	verified	pcode	ref	0x29958:1.00;0x2c600e:0.25;0x1b4630:0.24	emu.py:176,test/disp/emu_disp.py:90,test/hud/emu_hud.py:46
+0x2cc70	0x2cf2c	verified	pcode	patch|ref	0x2ce94:1.00;0x2db06:0.36;0x2d950:0.33	emu.py:172,sdk/gx80.h:17
+0x2ce18	0x2d0d4	verified	pcode	call|ref	0x2d0d4:1.00;0x2f6cc:0.28;0x2e93c:0.21	emu.py:523,sdk/gx80.h:21,src/g9grain.c:124
+0x2e53c	0x2e7f8	verified	pcode	call|ref	0x2e7f8:1.00;0x1a1192:0.51;0x2fb78:0.51	emu.py:172,sdk/gx80.h:10,sdk/gx80.h:18,test/disp/emu_disp.py:91,test/hud/emu_hud.py:47
+0x2e680	0x2e93c	verified	pcode	call	0x2e93c:1.00;0x2ea14:0.43;0x2f378:0.43	sdk/gx80.h:20
+0x2e6f0	0x2e9ac	verified	pcode	call|ref	0x1a118a:1.00;0x2e9ac:1.00;0x2cf592:0.33	emu.py:524,src/g9grain.c:125
+0x2e7dc	0x2ea98	verified	pcode	ref	0x2ea98:1.00;0x2ec90:0.92;0x2ecd8:0.78	emu.py:374
+0x2e824	0x2eae0	verified	pcode	ref	0x1a11dc:1.00;0x1a11d4:1.00;0x1a11ae:1.00	emu.py:373
+0x2ea1c	0x2ecd8	verified	pcode	call|table	0x2ecd8:1.00;0x2ec90:0.85;0x2ea98:0.78	emu.py:177,src/fw.c:99
+0x2eb70	0x2ee2c	verified	pcode	ref	0x1a11d8:1.00;0x1a11b2:1.00;0x2ee2c:1.00	emu.py:373
+0x2f144	0x2f410	verified	pcode	ref	0x2f410:1.00;0x2ed9c:0.52;0x1a11dc:0.49	emu.py:373
+0x2f244	0x2f510	verified	pcode	call|table	0x2f510:1.00;0x2f410:0.43;0x2ed9c:0.38	emu.py:177,src/fw.c:102
+0x2f86e	0x2fb3a	verified	pcode	ref	0x1d0c2c:1.00;0x1a1186:1.00;0x2fb3a:1.00	emu.py:523
+0x2f8ac	0x2fb78	verified	pcode	patch	0x1a1192:1.00;0x2fb78:1.00;0x2e7f8:0.51	test/natm/test_natcommit.py:52,test/natm/test_s9handover.py:54
+0x30068	0x30334	verified	pcode	ref	0x30334:1.00;0x32cf6:0.74;0x30dee:0.69	emu.py:374
+0x307ce	0x30a9a	verified	pcode	ref	0x30a9a:1.00;0x2fc24:0.79;0x307a8:0.70	emu.py:373
+0x30fec	0x312b8	verified	pcode	ref	0x1d0c28:1.00;0x1a1174:1.00;0x312b8:1.00	emu.py:522
+0x31ccc	0x31f98	verified	pcode	call|patch|ref	0x31f98:1.00;0x3202c:0.16;0x320ac:0.13	emu.py:171,sdk/gx80.h:26,src/g9_night.c:24,test/disp/emu_disp.py:90,test/hud/emu_hud.py:48
+0x31d60	0x3202c	verified	pcode	call|patch|ref	0x3202c:1.00;0x33dd0:0.43;0x33d64:0.31	emu.py:171,sdk/gx80.h:27,src/g9_night.c:25,test/disp/emu_disp.py:90,test/hud/emu_hud.py:48
+0x325e8	0x328b4	verified	pcode	call|ref	0x328b4:1.00;0x3df8aa:0.50;0x3df89c:0.50	emu.py:172,sdk/gx80.h:19,src/g9grain.c:126
+0x33c68	0x33f34	verified	pcode	call|table	0x33ebc:1.00;0x31e28:0.20;0x2da24:0.20	emu.py:177,src/fw.c:96
+0xa355c	0xa1d2c	verified	pcode	patch|ref	0xa1bda:1.00;0x13e29c:0.15;0x32854a:0.13	emu.py:234,emu.py:247,emu.py:896,src/native.c:40,test/boot/emu_boot.py:35,test/natm/test_natcommit.py:54,+1
+0xbe56e	0xbf806	verified	pcode	call	0xbf806:1.00;0x3c9af2:0.50;0x1b4664:0.48	src/g9_camset.c:9
+0xc2978	0xc3cdc	verified	bsim_hi	call	0xc3cdc:0.88;0xc4378:0.27;0x2046da:0.16	src/g9_camset.c:6
+0xc2bd2	0xc3f34	verified	pcode	call	0xc3f34:1.00;0x2866ca:0.44;0xcddca:0.35	src/g9_camset.c:7
+0xd01d0	-	located	pcode	ref	0xf5e8a:1.00;0xef2e0:0.16;0x16eeee:0.16	emu.py:175,test/disp/emu_disp.py:90,test/hud/emu_hud.py:46
+0xd027a	-	located	pcode	call|patch|ref	0xf5e8a:1.00;0xef2e0:0.16;0x16eeee:0.16	emu.py:176,src/disp.c:22,test/disp/emu_disp.py:89,test/hud/emu_hud.py:46
+0xd0516	-	located	pcode	patch|ref	0xf5e8a:1.00;0xef2e0:0.16;0x16eeee:0.16	emu.py:175,test/disp/emu_disp.py:89,test/hud/emu_hud.py:46
+0xd09aa	0xeffee	verified	pcode	ref	0xeffee:1.00;0xeff76:0.58;0xeff3a:0.58	test/disp/emu_disp.py:91,test/hud/emu_hud.py:47
+0xd2002	0xfef5e	verified	pcode	call	0xfef40:1.00;0x1a156a:0.11;0x1efd62:0.10	src/native.c:131
+0xd4fda	0xfd06a	verified	pcode	ref	0xfd06a:1.00;0x2fd48e:0.25;0x33bdea:0.22	test/disp/emu_disp.py:91
+0xd55ae	0xfd652	verified	pcode	call	0xfd612:1.00;0x139826:0.43;0xce88e:0.33	test/disp/emu_disp.py:196,test/disp/emu_disp.py:217,test/hud/emu_hud.py:175
+0xe31d2	0x111d56	verified	pcode	call|ref	0x111d56:1.00;0x129f3a:0.17;0x268ad0:0.15	src/g9grain.c:109,src/g9grain.c:122,src/g9grain.h:7
+0xe36c6	0x11224a	verified	pcode	call	0x11224a:1.00;0x2ff1a0:0.18;0x2fe41a:0.17	emu.py:534
+0xe3762	0x1122e6	verified	pcode	ref	0x11224a:1.00;0x2ff1a0:0.18;0x2fe41a:0.17	src/grain.c:23
+0xe3b52	0x1126d6	verified	pcode	patch	0x11224a:1.00;0x2ff1a0:0.18;0x2fe41a:0.17	emu.py:479,src/g9grain.c:127
+0xe3b56	0x1126da	verified	pcode	call|ref	0x11224a:1.00;0x2ff1a0:0.18;0x2fe41a:0.17	emu.py:524,emu.py:551
+0xe3c32	0x1127b6	speculative	gap	ref	0x30acca:1.00;0x2febee:1.00;0x2e9fea:1.00	emu.py:522
+0xe6842	0x11554e	verified	pcode	patch|ref|table	0x115538:1.00;0x2088f0:0.11;0x1399e6:0.11	emu.py:324,src/fw.c:216,src/fw.c:217,src/fw.c:220,src/fw.c:221,test/boot/emu_boot.py:35
+0xe6844	0x115550	verified	pcode	table	0x115538:1.00;0x2088f0:0.11;0x1399e6:0.11	src/fw.c:216
+0xef132	0x11945e	verified	pcode	ref	0x11945e:1.00;0x119370:0.31;0x116768:0.27	test/video/senslog_emu.py:130,test/video/senslog_emu.py:131,test/video/senslog_emu.py:137,test/video/senslog_emu.py:77
+0xef136	0x119462	verified	pcode	ref	0x11945e:1.00;0x119370:0.31;0x116768:0.27	test/video/senslog_emu.py:130,test/video/senslog_emu.py:131,test/video/senslog_emu.py:137
+0xf7024	0x11fdc8	verified	pcode	call	0x11fdc8:1.00;0x33f3c4:0.38;0x215952:0.38	src/tramp.S:32
+0xf97a4	-	located	cg2	ref	0x127846:0.80;0x1282a8:0.17;0x240f86:0.16	src/opengate.c:40,test/video/emu_video.py:117,test/video/emu_video.py:137,test/video/emu_video.py:139
+0xf98dc	-	located	cg2	ref	0x127846:0.80;0x1282a8:0.17;0x240f86:0.16	src/opengate.c:40,test/video/emu_video.py:117,test/video/emu_video.py:137,test/video/emu_video.py:139
+0xf9fb2	0x12819e	verified	pcode	patch	0x12819e:1.00;0x147114:0.16;0x24eab6:0.15	test/video/senslog_emu.py:162
+0xfa7e0	0x1289b8	verified	pcode	call	0x1289b8:1.00;0x128856:0.67;0x128884:0.55	test/video/emu_video.py:133
+0xfa7fa	0x1289d2	verified	pcode	call|ref	0x1289b8:1.00;0x128856:0.67;0x128884:0.55	src/opengate.c:32,test/video/emu_video.py:119,test/video/emu_video.py:130,test/video/emu_video.py:131
+0xffffe	0x12f33a	verified	pcode	call	0x12ef54:1.00;0x1308e6:0.80;0x13053c:0.44	test/disp/emu_disp.py:110
+0x100010	0x12f34c	verified	pcode	ref	0x12ef54:1.00;0x1308e6:0.80;0x13053c:0.44	emu.py:609
+0x106122	0x13afd2	verified	pcode	ref	0x13af98:1.00;0x13aebc:0.21;0x330658:0.20	test/video/senslog_emu.py:152,test/video/senslog_emu.py:153
+0x106126	0x13afd6	verified	pcode	ref	0x13af98:1.00;0x13aebc:0.21;0x330658:0.20	test/video/senslog_emu.py:152,test/video/senslog_emu.py:153
+0x10619a	0x13b04a	verified	pcode	ref	0x13b04a:1.00;0x22b892:0.16;0x248788:0.16	test/video/senslog_emu.py:149,test/video/senslog_emu.py:150
+0x10619e	0x13b04e	verified	pcode	ref	0x13b04a:1.00;0x22b892:0.16;0x248788:0.16	test/video/senslog_emu.py:149,test/video/senslog_emu.py:150
+0x1091f2	0x14321e	verified	pcode	ref	0x14311c:1.00;0x3e4468:0.17;0x2088f0:0.15	src/opengate.c:40,test/video/emu_video.py:117,test/video/emu_video.py:135,test/video/emu_video.py:137
+0x1091f8	0x143224	verified	pcode	ref	0x14311c:1.00;0x3e4468:0.17;0x2088f0:0.15	src/opengate.c:40,test/video/emu_video.py:117
+0x109202	0x14322e	verified	pcode	ref	0x14311c:1.00;0x3e4468:0.17;0x2088f0:0.15	src/opengate.c:40,test/video/emu_video.py:117
+0x10920e	0x14323a	verified	pcode	ref	0x14311c:1.00;0x3e4468:0.17;0x2088f0:0.15	src/opengate.c:40,test/video/emu_video.py:117
+0x12668c	-	located	cg1	patch|ref|table	0x18fe7a:0.93;0x25e4e4:0.10;0xa8d72:0.08	emu.py:483,emu.py:783,emu.py:791,emu.py:799,emu.py:801,emu.py:815,+1
+0x12f9ea	0x153e7a	verified	pcode	patch|ref	0x153e4a:1.00;0x29e4ea:0.20;0x2c802e:0.15	emu.py:603,emu.py:618,emu.py:619,src/g9_ae.c:9
+0x1308fc	0x154eec	verified	pcode	call|patch	0x154eec:1.00;0x144c58:0.22;0x2646de:0.21	emu.py:603,emu.py:626,emu.py:630,emu.py:631,src/g9_ae.c:11
+0x1308fe	0x154eee	verified	pcode	patch	0x154eec:1.00;0x144c58:0.22;0x2646de:0.21	emu.py:627
+0x14586e	-	located	cg1	patch|ref	0x1bf3fc:0.83;0x15d9a2:0.11;0x13cf04:0.09	emu.py:603,emu.py:623,src/g9_ae.c:10
+0x164f7a	0x1dede2	speculative	cg1	call|ref	0x1dede2:0.33;0x1a20c4:0.09;0x22d7bc:0.09	emu.py:173,src/fw.c:26,src/tramp.S:15
+0x1651d2	-	located	cg1	patch|ref	0x1df1ec:0.70;0x273b60:0.19;0xc1f00:0.18	emu.py:1059,emu.py:1061,emu.py:699,emu.py:700,emu.py:703,src/fw.c:24,+3
+0x182400	-	located	const	patch|ref|table	0x178fac:0.88;0x16eaa2:0.15;0x16e59e:0.14	emu.py:1017,src/fw.c:256,src/fw.c:257,src/fw.c:260,src/fw.c:261,test/boot/emu_boot.py:35
+0x1b842e	0x197f02	verified	pcode	call|ref	0x197f02:1.00;0x1a1090:0.50;0x2e7ce0:0.39	src/disp.c:17,test/disp/emu_disp.py:90,test/hud/emu_hud.py:46
+0x202afc	0x1ab480	speculative	gap	ref	0x1f9616:1.00;0x1ab50c:1.00;0x1ab480:1.00	emu.py:522
+0x202b88	0x1ab50c	verified	mnem	ref	0x1f9616:1.00;0x1ab50c:1.00;0x1ab480:1.00	emu.py:522
+0x20830c	-	located	cg2	table	0x21a468:0.62;0x21f182:0.29;0x21b864:0.29	src/native.c:150
+0x208720	-	located	cg1	table	0x21a8da:1.00;0x21203e:0.27;0x240c98:0.27	src/native.c:150
+0x20af32	0x21d266	verified	pcode	fninfo	0x21d266:1.00;0x21308e:1.00;0x2140b0:0.64	src/natmenu_table.inc:444
+0x21052e	0x214fca	verified	pcode	fninfo	0x214fca:1.00;0x2db5d8:0.64;0x2db2aa:0.64	src/natmenu_table.inc:448
+0x2118f2	0x216372	verified	bsim_hi	fninfo	0x216372:1.00;0x2a7318:0.24;0x238eb6:0.23	src/natmenu_table.inc:432
+0x213010	0x217cca	speculative	gap	call	0x217cca:0.39;0x216632:0.19;0x24787e:0.18	emu.py:654
+0x21534c	0x229f18	speculative	bsim_lo	call|ref	0x229f18:0.64;0x3d8420:0.42;0x38cefa:0.29	src/natmenu.c:10,src/natmenu.c:63
+0x215fb4	0x22ab94	verified	mnem	patch	0x22aaee:1.00;0x3fbc30:0.30;0x22b4e4:0.24	src/theme2_layout.inc:3
+0x215ff4	0x22abd4	verified	mnem	patch	0x22aaee:1.00;0x3fbc30:0.30;0x22b4e4:0.24	src/theme2_layout.inc:4
+0x216004	0x22abe4	verified	mnem	patch	0x22aaee:1.00;0x3fbc30:0.30;0x22b4e4:0.24	src/theme2_layout.inc:5
+0x216038	0x22ac18	verified	mnem	patch	0x22aaee:1.00;0x3fbc30:0.30;0x22b4e4:0.24	src/theme2_layout.inc:6
+0x216048	0x22ac28	verified	mnem	patch	0x22aaee:1.00;0x3fbc30:0.30;0x22b4e4:0.24	src/theme2_layout.inc:7
+0x21722c	0x22bca4	verified	pcode	fninfo	0x22bca4:1.00;0x1fb63a:0.50;0x1fb622:0.50	src/natmenu_table.inc:551,src/natmenu_table.inc:554,src/natmenu_table.inc:555,src/natmenu_table.inc:556,src/natmenu_table.inc:558,src/natmenu_table.inc:562,+3
+0x21756a	0x22bfe2	verified	pcode	fninfo	0x22bfe2:1.00;0x2a53d8:0.50;0x2a21d0:0.50	src/natmenu_table.inc:553,src/natmenu_table.inc:561
+0x2179de	0x22c454	verified	cg2	call	0x22c454:0.85;0x2d6e6c:0.28;0x30061a:0.26	src/g9_afscope.c:4
+0x217eba	0x22c99a	verified	cg2	call|patch|ref	0x22c99a:0.58;0x22b232:0.20;0x23063a:0.19	emu.py:597,emu.py:653,emu.py:690,src/native.c:218
+0x217ebe	-	located	cg2	call	0x22c99a:0.58;0x22b232:0.20;0x23063a:0.19	src/native.c:219
+0x230d50	0x23ccd0	verified	pcode	ref	0x23cbe4:1.00;0x23f33c:0.90;0x271bb2:0.25	src/natmenu.c:33,src/natmenu.c:61
+0x230f5e	0x23cede	verified	pcode	ref	0x23cbe4:1.00;0x23f33c:0.90;0x271bb2:0.25	src/natmenu.c:33,src/natmenu.c:61
+0x2314c4	-	located	cg1	ref	0x23d410:0.91;0x2c145e:0.24;0x3355fc:0.23	src/natmenu.c:34,src/natmenu.c:61
+0x2316e0	-	located	pcode	ref	0x23d5d4:1.00;0x237bc2:0.22;0x2378c0:0.22	src/natmenu.c:33,src/natmenu.c:61
+0x23208c	-	located	pcode	ref	0x23d5d4:1.00;0x237bc2:0.22;0x2378c0:0.22	src/natmenu.c:28,src/natmenu.c:62
+0x232102	-	located	pcode	patch	0x23d5d4:1.00;0x237bc2:0.22;0x2378c0:0.22	src/native.c:309
+0x232368	-	located	pcode	ref	0x23d5d4:1.00;0x237bc2:0.22;0x2378c0:0.22	src/natmenu.c:28,src/natmenu.c:62
+0x232654	0x23e71e	speculative	cg1	fninfo	0x23e71e:0.55;0x1c5808:0.53;0x1082ec:0.53	src/natmenu_table.inc:566,src/natmenu_table.inc:567,src/natmenu_table.inc:572
+0x23267e	0x23e748	verified	pcode	fninfo	0x23e748:1.00;0x3d6500:0.50;0x2a51ca:0.27	src/natmenu_table.inc:564
+0x2350ae	0x2425b6	verified	pcode	fninfo	0x2425b6:1.00;0x17408c:0.38;0x1e13f2:0.35	src/natmenu_table.inc:552
+0x243cae	0x25ba22	verified	pcode	call|table	0x25ba22:1.00;0x25bc86:0.42;0x291e4e:0.41	emu.py:177,sdk/gx80.h:11,src/feat.c:671,src/feat.c:673
+0x2470d8	0x24820e	verified	pcode	fninfo	0x24820e:1.00;0x1f92d8:0.80;0x314050:0.60	src/natmenu_table.inc:501
+0x24a3a8	-	located	cg1	patch|ref	0x25d498:0.91;0x22d7bc:0.13;0x25c8fe:0.11	emu.py:483,emu.py:799,src/grain.c:22
+0x2686ec	-	located	bsim_lo	ref	0x274cf6:0.73;0x16c2a8:0.18;0x166772:0.18	emu.py:980
+0x278454	0x286a44	speculative	gap	call	0x286a7a:1.00;0x286a6a:1.00;0x286a44:1.00	src/gx80_state.h:51
+0x280aa8	-	located	bsim_lo	ref	0x2974c4:0.72;0x1d7be2:0.19;0x1bebb0:0.19	emu.py:309,test/boot/emu_boot.py:132
+0x280aac	-	located	bsim_lo	ref	0x2974c4:0.72;0x1d7be2:0.19;0x1bebb0:0.19	src/expo.c:69,test/video/emu_video.py:105,test/video/emu_video.py:106,test/video/emu_video.py:109,test/video/emu_video.py:120,test/video/emu_video.py:98
+0x280f4e	0x297aae	verified	bsim_hi	call	0x297aae:1.00;0x297ec8:0.71;0x297e72:0.71	test/video/emu_video.py:104
+0x28130e	0x297e72	speculative	gap	call|table	0x297ec8:1.00;0x297e72:1.00;0x297aae:0.71	test/video/emu_video.py:104,test/video/emu_video.py:130,test/video/emu_video.py:132,test/video/senslog_emu.py:82
+0x281364	0x297ec8	speculative	gap	call	0x297ec8:1.00;0x297e72:1.00;0x297aae:0.71	test/video/emu_video.py:104,test/video/emu_video.py:107,test/video/emu_video.py:130,test/video/emu_video.py:132
+0x282f2a	0x299ab2	verified	pcode	call	0x299ab2:1.00;0x30b26a:0.21;0x252d96:0.19	src/expo.c:404
+0x2849e2	0x29b66e	verified	pcode	call	0x29b66e:1.00;0x2759ba:0.17;0x1ef368:0.16	src/expo.c:406,src/expo.c:416,test/video/emu_video.py:207
+0x284a3a	0x29b6c6	verified	pcode	patch|ref	0x29b6c6:1.00;0x26380e:0.17;0x3a4caa:0.16	emu.py:832,emu.py:838,src/expo.c:391,test/video/emu_video.py:199,test/video/emu_video.py:201,test/video/emu_video.py:208
+0x28cbae	0x2a1362	speculative	gap	call	0x2e2cae:1.00;0x2e2c90:1.00;0x2a13b2:1.00	src/g9_afscope.c:9
+0x292be0	0x2a21e8	verified	bsim_hi	call	0x2a21e8:1.00;0x21bc50:0.26;0x211ce8:0.23	src/g9_afscope.c:7
+0x292c88	0x2a2290	verified	mnem	call	0x2a2290:1.00;0x224fa4:0.65;0x215d08:0.53	src/g9_afscope.c:6
+0x292d5e	0x2a2366	verified	pcode	call	0x2a2366:1.00;0x22b064:0.23;0x239f64:0.23	src/g9_afscope.c:5
+0x292f1a	0x2a2522	verified	pcode	call	0x2a2522:1.00;0x249812:0.48;0x218b4a:0.44	src/g9_afscope.c:8
+0x2941ca	0x2a3802	verified	pcode	call	0x2a3802:1.00;0x1082b4:0.48;0x2a3820:0.40	src/g9_afscope.c:10
+0x294618	0x2a3c8a	speculative	gap	call	0x2e40d6:1.00;0x2e4096:1.00;0x2dc710:1.00	src/g9_afscope.c:11
+0x294bba	0x2a425e	verified	pcode	call	0x2a425e:1.00;0x2749fa:0.23;0x33f4ee:0.21	src/g9_afscope.c:12,src/g9_fnx.c:21
+0x2b0574	0x2c0758	verified	pcode	call	0x2c0758:1.00;0x10807e:1.00;0x107f9c:1.00	src/g9_camset.c:10
+0x2b1a68	0x2c246c	speculative	bsim_lo	call	0x2c246c:0.79;0x2df4aa:0.50;0x23bd42:0.46	src/opengate.c:77
+0x2b2164	0x2c2368	verified	mnem	call	0x2c2368:1.00;0x10126a:0.30;0x240a9e:0.16	src/g9_camset.c:11
+0x2b45e8	0x2c4870	verified	pcode	fninfo	0x2c4870:1.00;0x215c9a:0.50;0x2c4c6e:0.44	src/natmenu_table.inc:469
+0x2b5482	0x2c5728	speculative	gap	call	0x325156:1.00;0x31994a:1.00;0x2fd272:1.00	src/g9_fnx.c:19
+0x2b5866	0x2c5bc2	verified	pcode	call	0x2c5bc2:1.00;0x1876ec:0.21;0x183182:0.21	src/disp.c:25
+0x2b58e8	0x2c5c44	verified	pcode	patch|ref	0x2c5bc2:1.00;0x1876ec:0.21;0x183182:0.21	src/disp.c:15,test/boot/emu_boot.py:35,test/hud/emu_hud.py:81
+0x2b5a76	0x2c5dd2	verified	pcode	call	0x2c5dd2:1.00;0xfd656:0.22;0x22d5e8:0.20	test/disp/emu_disp.py:196,test/disp/emu_disp.py:217,test/hud/emu_hud.py:175
+0x2b5ba6	0x2c5f02	speculative	gap	ref	0x37d2a8:1.00;0x37b4b0:1.00;0x3688ea:1.00	test/disp/emu_disp.py:91,test/hud/emu_hud.py:47
+0x2b5bcc	0x2c5f28	speculative	gap	call	0x37d2ce:1.00;0x368a30:1.00;0x31057e:1.00	src/disp.c:24
+0x2b6f10	0x2c72b4	speculative	gap	ref	0x37d2ce:1.00;0x368a30:1.00;0x31057e:1.00	src/g9_night.c:52
+0x2b7f74	0x2c852e	verified	pcode	call	0x2c852e:1.00	src/gx80_state.h:166
+0x2b8fc8	0x2caec8	verified	pcode	call|ref	0x2caec8:1.00;0x1e3d44:0.38;0x2cafea:0.35	emu.py:373,src/native.c:42
+0x2b9062	0x2caf62	verified	pcode	ref	0x2caf62:1.00;0x1e3d44:0.27;0x3274d4:0.25	emu.py:373
+0x2b90ea	0x2cafea	verified	pcode	call|patch|ref	0x2cafea:1.00;0x1e3d44:0.36;0x2caec8:0.35	emu.py:173,src/native.c:36,src/native.c:41,src/native.c:83,src/natmenu.h:35
+0x2bab96	0x2cc7ae	verified	pcode	call|ref	0x2cc7ae:1.00;0x2cbe2e:0.17;0x2cc6ac:0.17	emu.py:174,src/cube.c:220
+0x2bad10	0x2cc928	verified	pcode	call|ref	0x2cc928:1.00;0x122584:0.21;0x270246:0.20	emu.py:174,src/cube.c:221
+0x2bafe6	0x2ccbfe	verified	pcode	call|ref	0x2ccbfe:1.00;0x2db696:0.43;0x2cb076:0.43	emu.py:174,src/cube.c:218
+0x2bcd3c	0x1fb3d4	verified	pcode	ref	0x1fb3d4:1.00;0x19ebb0:0.47;0x194754:0.42	emu.py:375
+0x2bd1c0	0x1f67fc	verified	pcode	call	0x1f67fc:1.00;0x36c18c:0.42;0x3355fc:0.39	src/fw.c:25,src/g9_fnx.c:20,src/theme2.c:21
+0x2c0632	0x1d1186	verified	cg2	ref	0x1d1186:0.97;0x1d1296:0.50;0x1d136c:0.12	emu.py:375
+0x2c0742	0x1d1296	verified	cg2	ref	0x1d1296:0.96;0x1d1186:0.50;0x1d136c:0.14	emu.py:374
+0x2c0818	0x1d136c	verified	cg2	ref	0x1d136c:0.88;0x1d13bc:0.16;0x2860c0:0.16	emu.py:375
+0x2ca8ba	0x1b622a	speculative	cg1	patch	0x1b622a:0.87;0x1b6156:0.21;0x1b634c:0.16	test/video/senslog_emu.py:176
+0x2d36e0	0x1a70d8	verified	pcode	ref	0x1a70d8:1.00;0x101f76:0.33;0x2da6a0:0.28	src/g9_night.c:48
+0x2d371c	0x1a7114	verified	pcode	ref	0x1a70d8:1.00;0x101f76:0.33;0x2da6a0:0.28	src/g9_night.c:40
+0x2d3720	0x1a7118	verified	pcode	ref	0x1a70d8:1.00;0x101f76:0.33;0x2da6a0:0.28	src/g9_night.c:41
+0x2d3724	0x1a711c	verified	pcode	ref	0x1a70d8:1.00;0x101f76:0.33;0x2da6a0:0.28	src/g9_night.c:42
+0x2d3730	0x1a7128	verified	pcode	ref	0x1a70d8:1.00;0x101f76:0.33;0x2da6a0:0.28	src/g9_night.c:43
+0x2d3734	0x1a712c	verified	pcode	ref	0x1a70d8:1.00;0x101f76:0.33;0x2da6a0:0.28	src/g9_night.c:44
+0x2d3738	0x1a7130	verified	pcode	ref	0x1a70d8:1.00;0x101f76:0.33;0x2da6a0:0.28	src/g9_night.c:45
+0x2d3770	0x1a7168	verified	pcode	ref	0x1a70d8:1.00;0x101f76:0.33;0x2da6a0:0.28	src/g9_night.c:46
+0x2d3774	0x1a716c	verified	pcode	ref	0x1a70d8:1.00;0x101f76:0.33;0x2da6a0:0.28	src/g9_night.c:47
+0x2d73ec	0x33c594	verified	pcode	call	0x33be0c:1.00;0x3c9b0e:0.50;0x2d0822:0.46	test/video/emu_video.py:133
+0x2d73f6	0x33c59e	verified	pcode	call|ref	0x33be0c:1.00;0x3c9b0e:0.50;0x2d0822:0.46	src/opengate.c:33,test/video/emu_video.py:119,test/video/emu_video.py:130,test/video/emu_video.py:131
+0x2d74b0	0x33c658	verified	pcode	ref	0x33be0c:1.00;0x3c9b0e:0.50;0x2d0822:0.46	emu.py:309,test/boot/emu_boot.py:132
+0x2da952	0x1eb132	verified	pcode	call|table	0x1eb0c8:1.00;0x1eb15a:0.17;0x2e3118:0.16	emu.py:177,src/fw.c:75
+0x2defb0	0x1c17f4	verified	pcode	call|patch	0x1c175e:1.00;0x1c8762:0.26;0x26ef66:0.23	emu.py:844,src/usbcam.h:85
+0x2defb2	0x1c17f6	verified	pcode	call|patch	0x1c175e:1.00;0x1c8762:0.26;0x26ef66:0.23	emu.py:844,src/usbcam.h:86
+0x2df090	0x1e7360	verified	pcode	call|patch	0x1e7360:1.00;0x2a537a:0.46;0x2a3a20:0.37	emu.py:844,emu.py:852,src/usbcam.h:87
+0x2df20a	0x1e74da	verified	pcode	ref	0x1e74da:1.00;0x301a1e:0.46;0x301a94:0.36	emu.py:182,src/usbcam.h:90
+0x2df3b0	0x1e7680	verified	pcode	patch|ref	0x1e7680:1.00;0xef7b2:0.35;0x2d10e4:0.33	emu.py:181,src/usbcam.h:91
+0x2df3de	0x1e76ae	verified	pcode	patch|ref	0x1e76ae:1.00;0x19ee5e:0.32;0x13b49e:0.30	emu.py:181,src/usbcam.h:92
+0x2e6e18	-	located	cg1	ref	0x1f52e2:0.90;0xcc832:0.38;0x2e7574:0.37	src/g9_night.c:50
+0x2e6e58	-	located	gap	ref	0x20be92:0.92;0x1f53be:0.92;0x17a4a4:0.25	src/g9_night.c:49
+0x2e9e5a	0x151b26	speculative	gap	ref	0x151b26:1.00;0x2b856:1.00;0x151a9e:0.29	emu.py:373,test/video/senslog_emu.py:71,test/video/senslog_emu.py:86,test/video/senslog_emu.py:87
+0x2fb8fc	0x2e943c	verified	bsim_hi	ref	0x2e943c:1.00;0x1e76f6:0.80;0x1e76e6:0.80	emu.py:182,src/usbcam.h:93
+0x2fb912	0x2e9452	verified	pcode	ref	0x2e9452:1.00;0x333e8a:0.43;0x32df16:0.43	emu.py:182,src/usbcam.h:94
+0x315e64	0x1fae98	verified	pcode	ref	0x1fae98:1.00;0xb7678:0.20;0x2ca916:0.19	emu.py:174
+0x317850	0x19f970	verified	pcode	call|patch	0x19f970:1.00;0x136b48:0.23;0x1978b6:0.21	emu.py:171,sdk/gx80.h:6,src/g9_rating.c:329
+0x31794e	0x19fa6e	verified	pcode	call|patch	0x19fa6e:1.00;0x265afe:0.67;0xad8f8:0.38	emu.py:171,sdk/gx80.h:9,src/g9_rating.c:332
+0x31795c	0x19fa7c	verified	pcode	call|patch	0x19faba:1.00;0x19fa7c:1.00;0x19fb7a:0.31	emu.py:171,sdk/gx80.h:7
+0x31799a	0x19faba	verified	pcode	call|patch	0x19faba:1.00;0x19fa7c:1.00;0x19fb7a:0.31	emu.py:171,sdk/gx80.h:8,src/g9_rating.c:330
+0x3179d6	0x19faf6	verified	pcode	call|table	0x19faf6:1.00;0x19faba:0.22;0x19fa7c:0.22	emu.py:177,src/fw.c:84,src/g9_rating.c:331
+0x3181c4	0x2daa10	verified	pcode	call	0x2daa10:1.00;0x20862e:0.30;0x1acf8c:0.29	src/g9_camset.c:12
+0x3182b4	0x2dab10	verified	mnem	ref	0x2dab10:1.00;0x38a658:0.54;0x314cbc:0.46	emu.py:375
+0x3182cc	0x2dab28	verified	pcode	ref	0x2dab28:1.00;0x2a3e08:0.21;0x2dabd4:0.20	emu.py:375
+0x318378	0x2dabd4	verified	pcode	ref	0x2dabd4:1.00;0x2dab74:0.28;0x286726:0.21	emu.py:375
+0x32b594	-	located	bsim_lo	ref	0x2cf080:0.56;0x3a4280:0.19;0x3a4452:0.18	emu.py:309,test/boot/emu_boot.py:132
+0x32b5e8	-	located	bsim_lo	call|ref	0x2cf080:0.56;0x3a4280:0.19;0x3a4452:0.18	src/opengate.c:30,test/video/emu_video.py:119,test/video/emu_video.py:130,test/video/emu_video.py:131,test/video/emu_video.py:153,test/video/emu_video.py:158
+0x33c91a	0x360642	verified	pcode	call	0x360052:1.00;0x30a582:0.38;0xd0058:0.38	src/feat.c:262
+0x33dd88	0x361ab0	verified	pcode	call	0x360052:1.00;0x30a582:0.38;0xd0058:0.38	src/feat.c:263
+0x364940	0x2e0964	speculative	cg1	call	0x2e68fe:1.00;0x2e0964:1.00;0x2e624c:0.21	src/g9_camset.c:8
+0x365a7c	0x2e1e2a	verified	pcode	call	0x2e1e2a:1.00;0x2e2536:0.59;0x2e19ba:0.59	src/g9_fnx.c:13
+0x366418	0x2e2982	verified	pcode	call|patch	0x2e2982:1.00;0x2e6690:0.50;0x2a3a08:0.40	emu.py:180,src/expo.c:21
+0x36a0d6	0x2e6c38	verified	pcode	ref	0x2e6c38:1.00;0x2e2e04:0.37;0x21e3ba:0.36	emu.py:173
+0x36bd5a	0x33461a	verified	pcode	call|ref	0x3345bc:1.00;0x21d068:0.29;0x21cf78:0.29	emu.py:309,src/opengate.c:31,test/video/emu_video.py:120,test/video/emu_video.py:130,test/video/emu_video.py:131
+0x36bd5e	0x33461e	verified	pcode	ref	0x3345bc:1.00;0x21d068:0.29;0x21cf78:0.29	emu.py:309
+0x36c214	0x334ad8	verified	pcode	call|patch	0x334ad8:1.00;0x21748e:0.21;0x243e0e:0.21	emu.py:180,src/expo.c:22
+0x36d888	0x2a80fe	speculative	gap	fninfo	0x218886:1.00;0x21876c:1.00;0x21875e:1.00	src/natmenu_table.inc:465
+0x3701f2	0x2e7a9a	verified	pcode	call|ref	0x2e7a9a:1.00;0x1535d4:0.26;0x298c3e:0.23	emu.py:176,src/tramp.S:58
+0x3859c8	0x332b3c	verified	pcode	fninfo	0x332b3c:1.00;0x3c25dc:0.48;0x3bd0b8:0.48	src/natmenu_table.inc:482
+0x3864cc	0x33381c	verified	pcode	fninfo	0x33381c:1.00;0x3b6070:0.60;0x3a1082:0.50	src/natmenu_table.inc:438
+0x3871c4	0x3397f4	verified	pcode	table	0x338fb8:1.00;0x3c2eb8:0.33;0x3a1082:0.30	src/native.c:150
+0x392174	0x36bef6	speculative	cg1	call	0x36bef6:1.00;0x2f6b52:0.27;0x2db57c:0.26	src/g9_fnx.c:17,src/native.c:142
+0x39ac44	0x33828c	verified	pcode	call	0x33828c:1.00;0x3387cc:0.50;0x18c4b8:0.33	src/g9_fnx.c:16
+0x39ad3c	0x338450	verified	bsim_hi	call	0x338450:1.00;0x239366:0.78;0x2376f4:0.78	src/g9_fnx.c:15
+0x39de7c	0x3b7802	speculative	cg1	fninfo	0x3b7802:1.00;0x3f243c:0.29;0x3fbdf6:0.25	src/natmenu_table.inc:490
+0x3a1508	-	located	bsim_lo	table	0x38d7b0:0.71;0x38cff2:0.27;0x3bd826:0.15	src/native.c:150
+0x3a1b40	0x38defa	verified	pcode	table	0x38da5e:1.00;0x38d9ec:0.66;0x38cfbc:0.19	src/native.c:150
+0x3a4154	0x3a0938	verified	pcode	fninfo	0x3a0938:1.00;0x3d177e:0.19;0xc2312:0.18	src/natmenu_table.inc:428,src/natmenu_table.inc:468,src/natmenu_table.inc:485,src/natmenu_table.inc:537,src/natmenu_table.inc:569
+0x3a47ce	0x3a1082	verified	pcode	fninfo	0x3a1082:1.00;0x3b6070:0.62;0x33381c:0.50	src/natmenu_table.inc:491
+0x3a516c	0x3a1a88	verified	pcode	fninfo	0x3a1a88:1.00;0x3a1aca:0.45;0x3d16f8:0.36	src/natmenu_table.inc:487
+0x3a51ae	0x3a1aca	verified	pcode	fninfo	0x3a1aca:1.00;0x3a1a88:0.45;0x3a1082:0.40	src/natmenu_table.inc:538
+0x3a5e80	0x369e58	verified	mnem	fninfo	0x3beb94:1.00;0x369e58:1.00;0x38ef18:0.58	src/natmenu_table.inc:532
+0x3a8320	0x3b3d3c	verified	bsim_hi	fninfo	0x3b3d3c:0.80;0x2a2706:0.29;0x3b15ea:0.27	src/natmenu_table.inc:470
+0x3aabbc	0x3bce4c	verified	mnem	fninfo	0x3d53ea:1.00;0x3bce4c:1.00;0x3c53b4:0.64	src/natmenu_table.inc:540
+0x3aae28	0x3bd0b8	verified	mnem	fninfo	0x3c25dc:1.00;0x3bd0b8:1.00;0x3c5dcc:0.50	src/natmenu_table.inc:481
+0x3ad0d4	0x3befac	verified	pcode	fninfo	0x3befac:1.00;0x23e71e:0.38;0x22b064:0.36	src/natmenu_table.inc:492
+0x3b0524	0x3c1510	verified	pcode	fninfo	0x3c1510:1.00;0x3c6b78:0.50;0x3f6860:0.44	src/natmenu_table.inc:496
+0x3b0ec0	0x3c2024	verified	pcode	fninfo	0x3c2024:1.00;0x3c759e:0.58;0x3d4dfc:0.23	src/natmenu_table.inc:508
+0x3b1478	0x3c25dc	verified	mnem	fninfo	0x3c25dc:1.00;0x3bd0b8:1.00;0x3c5dcc:0.50	src/natmenu_table.inc:523
+0x3b20b6	0x3c360a	verified	pcode	fninfo	0x3c360a:1.00;0x23b934:0.36;0x3b6ee0:0.27	src/natmenu_table.inc:480,src/natmenu_table.inc:488
+0x3b34cc	0x3c41c8	speculative	gap	call|fninfo	0x3c41c8:1.00;0x3b5c94:1.00;0x3bc9d0:0.50	src/g9_folder.c:9,src/natmenu_table.inc:483
+0x3b533c	0x3c5dcc	verified	pcode	fninfo	0x3c5dcc:1.00;0x3c25dc:0.50;0x3bd0b8:0.50	src/natmenu_table.inc:494
+0x3b7524	0x3c6b78	verified	pcode	fninfo	0x3c6b78:1.00;0x3f6860:0.75;0x3c1c44:0.64	src/natmenu_table.inc:536
+0x3b82a6	0x3c759e	verified	pcode	fninfo|ref	0x3c759e:1.00;0x3c2024:0.58;0x3d4dfc:0.23	src/native.c:310,src/natmenu_table.inc:507
+0x3bd9ec	0x3c0cb0	verified	pcode	fninfo	0x3c0cb0:1.00;0x3f7458:0.19;0x338fb8:0.17	src/natmenu_table.inc:431
+0x3bee20	0x3c2eb8	verified	pcode	fninfo	0x3c2eb8:1.00;0x3f30d8:0.39;0x3f357c:0.38	src/natmenu_table.inc:452
+0x3c1b44	0x3d4dfc	verified	pcode	fninfo	0x3d4dfc:1.00;0x3d16f8:0.32;0x3c1c44:0.32	src/natmenu_table.inc:474
+0x3c21de	0x3e3bd6	speculative	cg1	fninfo	0x3e3bd6:0.79;0x3f9498:0.30;0x3ee1ae:0.24	src/natmenu_table.inc:486
+0x3c42bc	0x3d6b7e	verified	pcode	fninfo	0x3d6b7e:1.00;0xa8d72:0.18;0x2e429e:0.17	src/natmenu_table.inc:457
+0x3c457c	-	located	pcode	table	0x3d6b7e:1.00;0xa8d72:0.18;0x2e429e:0.17	src/native.c:150
+0x3cd32e	0x3d53ea	verified	mnem	fninfo	0x3d53ea:1.00;0x3bce4c:1.00;0x3c53b4:0.64	src/natmenu_table.inc:479
+0x3ced76	0x3e5b26	verified	pcode	fninfo	0x3e5b26:1.00;0x3c1510:0.36;0x3d6204:0.35	src/natmenu_table.inc:464
+0x3cf5e0	0x3f8c1c	verified	cg2	call|ref	0x3f8c1c:0.89;0x3f8d2c:0.43;0x231a80:0.22	emu.py:374,src/natmenu.c:11,src/natmenu.c:63,test/natm/test_natcommit.py:142,test/natm/test_natcommit.py:148,test/natm/test_natcommit.py:156,+3
+0x3d8b3c	0x3f363c	speculative	gap	fninfo	0x3f363c:1.00;0x3c0330:1.00;0x3c53b4:0.70	src/natmenu_table.inc:502
+0x3dfdfa	0x3f72ca	speculative	cg1	fninfo	0x3f72ca:0.83;0x3e3d8a:0.39;0x3cfdc0:0.38	src/natmenu_table.inc:489
+0x43423c	0x45300c	speculative	gap	call|ref	0x45300c:1.00;0x452ef8:1.00;0x26dbf4:0.13	emu.py:172,sdk/gx80.h:23,test/disp/emu_disp.py:90,test/hud/emu_hud.py:48
+0x434350	0x453120	verified	pcode	call|ref	0x453120:1.00;0x3bdab2:0.30;0x202642:0.30	emu.py:172,sdk/gx80.h:24

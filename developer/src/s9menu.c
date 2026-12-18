@@ -329,7 +329,7 @@ static void add_sub(int tab, int icon, const char *name, int first, int count, i
 { if (nsubs >= MAXSUBS) return; sub_t *s = &subs[nsubs++]; s->tab = (u8)tab; s->icon = (u8)icon; s->name = name; s->first = (short)first; s->count = (short)count; s->pagenum = (u8)pagenum; }
 static int nv_add(item *it, const page *pg) { if (nnv >= NV_MAX) return -1; nv[nnv] = it; nvpg[nnv] = pg; return nnv++; }
 static u16 nova_key(const item *it) { u32 h = 5381; for (const char *s = it->label; *s; s++) h = h * 33 + (u8)*s; return (u16)(0x4000 | (h & 0x3fff)); }
-static int skip_nova(const item *it) { return it->type == IT_HEADER; }
+static int skip_nova(const item *it) { return it->type == IT_HEADER || (it->flags & FL_MHIDE); }
 static void nova_page_rows(int tab, int icon, const char *name, const page *a, const page *b)
 {
     int first = nrows;
@@ -538,8 +538,9 @@ static void popup_open(const row_t *r, int screen_row)
 {
     ov_n = 0; pop_r = r; ov_sel = 0;
     if (r->kind == RK_NAT) { const nm_item *it = &nm_items[r->ref]; int cur = nm_get(r->ref);
-        for (int k = 0; k < it->val_count && ov_n < 64; k++) { const nm_value *v = nm_value_at(r->ref, k); int st = nm_value_available(r->ref, v->value);
-            if (st == NM_ST_REMOVED || st == NM_ST_HIDDEN) continue; pop_vals[ov_n] = (short)v->value; pop_grey[ov_n] = st == NM_ST_GREY; if (v->value == cur) ov_sel = ov_n; ov_n++; } pop_kind = 0; }
+        int nvc = nm_value_count(r->ref); (void)it;
+        for (int k = 0; k < nvc && ov_n < 64; k++) { const nm_value *v = nm_value_at(r->ref, k); if (!v) continue; int st = nm_value_available(r->ref, v->value);
+            if (st == NM_ST_REMOVED || st == NM_ST_HIDDEN || st == -3) continue; pop_vals[ov_n] = (short)v->value; pop_grey[ov_n] = st == NM_ST_GREY; if (v->value == cur) ov_sel = ov_n; ov_n++; } pop_kind = 0; }
     else if (r->kind == RK_OP) { pop_vals[0] = 1; pop_vals[1] = 0; pop_grey[0] = pop_grey[1] = 0; ov_n = 2; ov_sel = my.flags & 1 ? 0 : 1; pop_kind = 2; }
     else { item *it = nv[r->ref]; pop_kind = 1;
         if (it->type == IT_TOGGLE) { pop_vals[0] = 1; pop_vals[1] = 0; pop_grey[0] = pop_grey[1] = 0; ov_n = 2; ov_sel = it->val && *it->val ? 0 : 1; }
@@ -600,11 +601,11 @@ static void screen_push(int kind, const page *pg, const char *title)
 { if (ssp >= 3) return; ssp++; ss[ssp].kind = kind; ss[ssp].pg = pg; ss[ssp].sel = 0; ss[ssp].scroll = 0; ss[ssp].grab = -1; ss[ssp].title = title; ov = OV_SCREEN; ov_t0 = (int)now; }
 static int screen_rows(const sscreen *s)
 {
-    if (s->kind == SS_PAGE) { int n = 0; for (int i = 0; i < s->pg->n; i++) if (s->pg->items[i].type != IT_HEADER) n++; return n; }
+    if (s->kind == SS_PAGE) { int n = 0; for (int i = 0; i < s->pg->n; i++) if (!skip_nova(&s->pg->items[i])) n++; return n; }
     if (s->kind == SS_DELCHOICE) return 2;
     return my.count;
 }
-static item *screen_item(const sscreen *s, int k) { for (int i = 0, n = 0; i < s->pg->n; i++) if (s->pg->items[i].type != IT_HEADER) { if (n == k) return &s->pg->items[i]; n++; } return 0; }
+static item *screen_item(const sscreen *s, int k) { for (int i = 0, n = 0; i < s->pg->n; i++) if (!skip_nova(&s->pg->items[i])) { if (n == k) return &s->pg->items[i]; n++; } return 0; }
 static void my_label(int k, char *b, int n) { row_label(&myrows[k], b, n); }
 /* ------------------------------------------------------------------ activation */
 static void delegate(int what, const page *pg) { deleg = 1; ov = OV_NONE; menu_delegate(what, pg, s9_back_from_nova); }
@@ -640,7 +641,7 @@ static void activate_row(const row_t *r, int screen_row)
     switch (r->kind) {
     case RK_NAT: { int st = nat_state(r); const nm_item *it = &nm_items[r->ref];
         if (st == NM_ST_GREY || st == NM_ST_NOCURSOR) { nm_note(NM_OP_SET, r->ref, 0, NM_R_ROW, 0, st); err_msg(NM_E_UNAVAIL); return; }
-        if (it->kind == NM_K_LIST && (it->cls == NM_C_PLAIN || it->cls == NM_C_APPLY)) {
+        if ((it->kind == NM_K_LIST || nm_value_dynamic(r->ref)) && (it->cls == NM_C_PLAIN || it->cls == NM_C_APPLY)) {
             int cur = nm_get(r->ref); const nm_value *v = cur >= 0 ? nm_value_info(r->ref, (u16)cur) : 0;
             (void)v; popup_open(r, screen_row);
             /* values that are themselves editors (HDR SET, Zebra SET, Profile SET ...) go to the firmware after the choice: handled in popup_commit via nm_set error */
@@ -723,6 +724,15 @@ void s9_key(u32 k, u32 held)
     }
     help_from_screen = 0;
     if (k & K_FN2) { back(); return; }
+    if ((k & (K_FD_NEXT | K_FD_PREV)) && !add_mode) {             /* front dial (G80): pages, across tabs, as the native menu does */
+        int d = k & K_FD_NEXT ? 1 : -1;
+        if (focus == F_TAB) { move_tab(d); return; }
+        int s = cur_sub[cur_tab] + d;
+        if (s < 0 || s >= tabs[cur_tab].count) { move_tab(d); cur_sub[cur_tab] = d > 0 ? 0 : tabs[cur_tab].count - 1; }
+        else cur_sub[cur_tab] = s;
+        cache_sub = -1; enter_sub(); need_cache(); focus = nvis ? F_LIST : F_SUB;
+        return;
+    }
     if (focus == F_TAB) {
         if (k & K_UP) move_tab(-1); if (k & K_DOWN) move_tab(1);
         if (k & (K_RIGHT | K_MENU)) focus = F_SUB;
@@ -1081,6 +1091,14 @@ static void draw_toast(void)
 {
     if (!toast_msg) return;
     int w = txt(&F_S9L, 0, 0, toast_msg, 0, 230, 230, 0) + 48, x0 = 360 - w / 2 + 40, y0 = 380;
+    { extern int ui_split2(const char *s, char *a, char *b, int n); char l1[80], l2[80];   /* too wide: two lines */
+      if (w > 560 && ui_split2(tr(toast_msg), l1, l2, 80)) {
+          int w1 = txt_raw(&F_S9L, 0, 0, l1, 0, 230, 230, 0), w2 = txt_raw(&F_S9L, 0, 0, l2, 0, 230, 230, 0);
+          w = (w1 > w2 ? w1 : w2) + 48; if (w > 600) w = 600; x0 = 360 - w / 2 + 40; y0 = 350;
+          if (!band_hit(y0, y0 + 80)) return;
+          g_rrect(x0, y0, w, 80, 8, RGBA(30,30,30,240)); frame9(x0, y0, w, 80, 8, 2, C9_ICON);
+          txt_raw(&F_S9L, x0 + 24, y0 + 34, l1, C9_TEXT, 230, 230, 1); txt_raw(&F_S9L, x0 + 24, y0 + 64, l2, C9_TEXT, 230, 230, 1);
+          return; } }
     if (!band_hit(y0, y0 + 50)) return;
     g_rrect(x0, y0, w, 50, 8, RGBA(30,30,30,240)); frame9(x0, y0, w, 50, 8, 2, C9_ICON);
     txt(&F_S9L, x0 + 24, y0 + 34, toast_msg, C9_TEXT, 230, 230, 1);

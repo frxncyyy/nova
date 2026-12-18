@@ -1980,7 +1980,7 @@ Open gate off: Rec Quality was changed
 Open gate off: 4K Photo selected (shares the sensor window)
 
 # fw.c:488
-NOVA skipped the last start: the one before did not finish
+NOVA skipped one start (safety)
 
 # lutgroups.h:2
 Exposure aids

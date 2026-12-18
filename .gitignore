@@ -23,6 +23,9 @@ developer/tools/port13/cache/
 /dumps/
 /firmware/
 /candidates/
+# Panasonic firmware copied into the installer's dev tree (never commit: copyright + size)
+installer/project/firmware/
+installer/project/candidates/
 /keys/
 /tmp/
 /work/
@@ -38,6 +41,11 @@ installer/project/tmp/
 installer/project/candidates/
 installer/data/nova/*.zip
 installer/data/nova/*.sha256
+
+# per-model AES-5 content keys (copyright-sensitive): never committed, never bundled. Only the project ECDSA
+# key (gx80_custom_p256.json) is tracked; every *.key stays local. See installer/project/keys/README.md
+installer/project/keys/*.key
+*_aes5.key
 *.zip
 *.sha256
 
@@ -53,3 +61,9 @@ Thumbs.db
 *.swp
 .idea/
 .vscode/
+audioprobe-out/
+
+# local recordings / captures (may contain voices or room video): never commit
+*.wav
+*.mjpeg
+webcam/engine/libusb/

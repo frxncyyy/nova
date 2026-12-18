@@ -61,22 +61,28 @@ def records(data: bytes, expected_model: bytes = MODEL) -> list:
 _PLAIN_CACHE: dict = {}
 
 
-def _decrypt_cached(raw: bytes, iv_hex: str) -> bytes:
-    key = hashlib.sha256(raw).digest()
-    plain = _PLAIN_CACHE.get(key)
+def _decrypt_cached(raw: bytes, iv_hex: str, key: bytes = KEY) -> bytes:
+    # Cache keyed by (content key, ciphertext) so two targets with different keys never collide.
+    cache_key = (key, hashlib.sha256(raw).digest())
+    plain = _PLAIN_CACHE.get(cache_key)
     if plain is None:
-        plain = aes5.cbc(raw, KEY, bytes.fromhex(iv_hex), encrypt=False)
-        _PLAIN_CACHE[key] = plain
+        plain = aes5.cbc(raw, key, bytes.fromhex(iv_hex), encrypt=False)
+        _PLAIN_CACHE[cache_key] = plain
     return plain
 
 
-def rebuild(firmware: bytes, patches: dict, progress=None) -> bytes:
+def rebuild(firmware: bytes, patches: dict, progress=None, key: bytes = KEY, model: bytes = MODEL) -> bytes:
     """Return the rebuilt (unsigned) package bytes. `patches` maps component name -> list of (offset, bytes).
 
     Mirrors gx80_rebuild.py: decrypt flags==3 components, apply patches to the plaintext, store the new plaintext
     SHA-256 in the directory (record+0x1C, 32 bytes), re-encrypt, recompute the outer body CRC32 at 0x40.
+
+    `key`/`model` select the AES-5 content key and the UPD model marker. They default to the GX80 values so
+    existing callers are unchanged; another target (G80 = MC361, TZ90, GX7, GF7) passes its own, with the content
+    key loaded by the caller from a local, uncommitted source (never hard-coded here except GX80's, which is already
+    public upstream).
     """
-    entries = records(firmware)
+    entries = records(firmware, expected_model=model)
     rebuilt = bytearray(firmware)
     for index, entry in enumerate(entries):
         name, size = entry["name"], entry["bytes"]
@@ -88,7 +94,7 @@ def rebuild(firmware: bytes, patches: dict, progress=None) -> bytes:
         raw = firmware[entry["file_offset"]:entry["file_offset"] + size]
         comp_patches = patches[name]
         if entry["flags"] == 3:
-            plain = _decrypt_cached(raw, entry["field16"])
+            plain = _decrypt_cached(raw, entry["field16"], key)
         elif entry["flags"] == 2:
             plain = raw
         else:
@@ -111,9 +117,9 @@ def rebuild(firmware: bytes, patches: dict, progress=None) -> bytes:
             # full re-encrypt (confirmed by the bit-identical self-test).
             b = (first // 16) * 16
             if b == 0:
-                new_raw = raw[:0] + aes5.cbc(new_plain, KEY, bytes.fromhex(entry["field16"]), encrypt=True)
+                new_raw = raw[:0] + aes5.cbc(new_plain, key, bytes.fromhex(entry["field16"]), encrypt=True)
             else:
-                new_raw = raw[:b] + aes5.cbc(new_plain[b:], KEY, raw[b - 16:b], encrypt=True)
+                new_raw = raw[:b] + aes5.cbc(new_plain[b:], key, raw[b - 16:b], encrypt=True)
         else:
             new_raw = new_plain
         if len(new_raw) != size:

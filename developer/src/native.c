@@ -291,6 +291,13 @@ int fn_extra_set(int (*h)(int code))             /* G9P: handler for codes 0x63 
     p_code_patch(FN_SITE, b, 4);
     return 0;
 }
+void fn_keep(void)                                   /* g9menu slow tick: the camera reloaded its Fn table (e.g. after a recording) */
+{
+    if (fn_slot < 0) return;
+    u8 m = p_peek8(FN_MIRROR + (u32)fn_slot);
+    if (m == NV_FN_CODE || m > 0x67 || (m >= 0x62 && m <= 0x64)) return;
+    fn_saved_m = m; p_poke8(FN_MIRROR + (u32)fn_slot, NV_FN_CODE);
+}
 int fn_assign(int slot)
 {
     if (slot < 0 || slot > 12) return -1;

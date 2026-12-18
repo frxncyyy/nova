@@ -131,6 +131,11 @@ int c24_bad_index;                       /* index of the first non-stock patch s
 int c24_set(int mode)
 {
     u32 i;
+#ifdef NOVA_G80
+    /* G80: native 4K 24p; the GX80 timing / LVM / engine-key sites are not verified on the G80 (some map to unrelated
+     * code), so only OFF is accepted. */
+    if (mode != C24_OFF) return C24E_PA;
+#endif
     if (!not_recording_ok()) return C24E_REC;
     if ((mode == C24_2398_FW || mode == C24_2400_FW) && (p_peek16(0x01f5d0c8u + 0x34e) & 0xf00) != 0x300u)
         return C24E_ASPECT;              /* the mode-9 capture window follows the still aspect (open-gate.md 2.1) */
@@ -186,10 +191,10 @@ int c24_state_get(void) { return c24_state; }
  * (moov is written at the start) and that one byte is rewritten 0x22 -> 0x12 in place (fs_seek + 1-byte fs_write).
  * Only an exact pattern match with XY == 0x22 is written; nothing else in the file changes. */
 int g9_rating_dcf_path(char *dst, u32 cap, int folder, const char *suffix5, int file, const char *ext);
-u32 g9r_last_shot_id(void);
+u32 g9r_last_shot_id(void); u32 g9r_suffix_addr(void);
 int g9r_io_open_rw(const char *path); int g9r_io_seek(u32 off); int g9r_io_write(const void *src, u32 len); void g9r_io_close(void);
 extern char nova_scratch[];
-static int fix_wasrec; static u32 fix_t;
+static int fix_wasrec;
 char c24_fixed[40];                       /* last file actually fixed (for the toast) */
 char c24_fix_path[40];
 /* read n bytes at file offset off of the open p_fopen stream */
@@ -244,11 +249,20 @@ volatile int c24_fix_dbg[8];                  /* for USB reads: last id, tried f
  * (N = 0x28) -> dumps/hiddenfhd_b31_fixed.MP4: box tree consistent, decodes cleanly.
  * Returns 1 fixed, 2 already consistent, 0 not this defect / not ours, <0 error. */
 int c24_fix_extra;                                /* set by feat.c while a hidden quality is selected */
+int c24_fix_fhd;                                  /* last repair was a hidden-quality (LPCM) clip: the toast says so */
 /* b35 (hardware b34: the fixer never ran after a battery boot): the trigger no longer depends on NOVA's option. During
  * every recording the quality actually in use (recording selection S2+0x8f5) is sampled; if it is a hidden "pro" FHD id
  * the repair runs after that recording, with that id (frame rate for the tag). */
 static int fhd_rec_id;
+#ifdef NOVA_G80
+/* port13 G80: the same 8 hidden qualities have G80 ids (feat.c VQ_ID); recording selection S2+0x971 (setter 0x334ad8).
+ * The muxer defect is the same (P1080044: N = 0x28 after the audio stsd's 'free'; PC repair decodes all audio). */
+static int fhd_is_hidden(int q) { q &= 0x7f; return (q >= 0x2f && q <= 0x34) || q == 0x39 || q == 0x3a; }
+#define FHD_REC_SEL (0x01f5d0c8u + 0x971u)               /* G80 S2 + 0x971 (the base literal becomes 0x1f87f28 in the rewrite) */
+#else
 static int fhd_is_hidden(int q) { q &= 0x7f; return q == 0x2a || q == 0x2b || q == 0x2c || q == 0x2d || q == 0x2e || q == 0x2f || q == 0x34 || q == 0x35; }
+#define FHD_REC_SEL (0x01f5d0c8u + 0x8f5)
+#endif
 volatile int fhd_fix_dbg[6];                      /* last N, files fixed, last result, last moov offset, last stbl offset, already ok */
 static u32 rd_be(u32 off) { u8 b[4]; return rd_at(off, b, 4) ? 0xffffffffu : be32(b); }
 static int is_type(const u8 *t) { for (int i = 0; i < 4; i++) if (t[i] < 0x20 || t[i] > 0x7e) return 0; return 1; }
@@ -352,14 +366,14 @@ static int c24_fix_file(void)
     char suf[6]; u32 id = g9r_last_shot_id(), i; int res = 0, opened = 0;   /* b20: -2 when no candidate file could be opened */
     /* the last-shot counter may lag/lead the movie number; a new folder starts at file 1 (184_PANA after 183's 9993) */
     static const signed char try_d[] = { -1, 0, 1, -2, 2 };   /* owner: the counter holds the NEXT number after a movie */
-    for (i = 0; i < 5; i++) { u8 c = p_peek8(0x00052f20u + i); if (!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_')) return -1; suf[i] = (char)c; }
+    for (i = 0; i < 5; i++) { u8 c = p_peek8(g9r_suffix_addr() + i); if (!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_')) return -1; suf[i] = (char)c; }
     suf[5] = 0; c24_fix_dbg[0] = (int)id;
     for (u32 k = 0; k < sizeof try_d + 2; k++) {
         int folder = (int)(id >> 16), file;
         if (k < sizeof try_d) file = (int)(id & 0xffff) + try_d[k]; else { folder++; file = (int)(k - sizeof try_d) + 1; }
         if (file < 1 || file > 9999 || folder > 999) continue;
         if (g9_rating_dcf_path(c24_fix_path, sizeof c24_fix_path, folder, suf, file, "MP4") < 0) continue;
-        int fhd = fhd_rec_id || c24_fix_extra; int r = fhd ? fix_fhd() : fix_one(); if (k < 5) c24_fix_dbg[1 + k] = r; if (fhd) fhd_fix_dbg[2] = r; if (r != -2) opened = 1;
+        int fhd = fhd_rec_id || c24_fix_extra; c24_fix_fhd = fhd; int r = fhd ? fix_fhd() : fix_one(); if (k < 5) c24_fix_dbg[1 + k] = r; if (fhd) fhd_fix_dbg[2] = r; if (r != -2) opened = 1;
         if (r == 1) { res = 1; for (u32 j = 0; j < sizeof c24_fixed; j++) c24_fixed[j] = c24_fix_path[j]; }
         else if ((r == -5 || r == -6) && res != 1) res = r;
     }
@@ -389,10 +403,13 @@ int c24_fix_poll(void)
     int on = c24_state == C24_2400_CROP || c24_state == C24_2400_FW || og_is24c() || og_is24c23() || c24_fix_extra;   /* + open gate via key 0x94; b32: + hidden FHD repair */
     if (on) active_until = now + 120000u;
     if (c24_fix_off) return 0;
-    if (p_recording()) { int q = p_peek8(0x01f5d0c8u + 0x8f5); if (!fix_wasrec) fhd_rec_id = 0; if (fhd_is_hidden(q)) fhd_rec_id = q; fix_wasrec = 1; fix_t = now; pending = 0; return 0; }
+    if (p_recording()) { int q = p_peek8(FHD_REC_SEL); if (!fix_wasrec) fhd_rec_id = 0; if (fhd_is_hidden(q)) fhd_rec_id = q; fix_wasrec = 1; pending = 0; return 0; }
     if (fix_wasrec) { fix_wasrec = 0; if (on || fhd_rec_id || (int)(active_until - now) > 0) { pending = 1; settle_from = 0; tries = 0; open_fails = 0; fixed_once = 0; } }
+    { static int boot_check; if (!boot_check && c24_fix_extra) { boot_check = 1; pending = 1; settle_from = 0; tries = 0; open_fails = 0; fixed_once = 0; } }   /* once per start:
+                                                                  the last clip, if the camera went off before its repair ran (only the muxer defect is changed) */
     if (!pending) return 0;
-    if (!p_plain_shooting()) { settle_from = 0; if (now - fix_t > 30000u) pending = 0; return 0; }   /* playback / warning screen / mode change */
+    if (!p_plain_shooting()) { settle_from = 0; return 0; }   /* playback / warning screen / mode change: wait (owner, 12 Dec 2026: a clip
+                                                                  checked in playback first was never repaired after the old 30 s limit) */
     if (!settle_from) { settle_from = now ? now : 1; next_try = now + FIX_SETTLE_MS; return 0; }
     if ((int)(next_try - now) > 0) return 0;
     int r = c24_fix_file(); c24_fix_dbg[6] = r; c24_fix_dbg[7]++; tries++;
@@ -485,6 +502,13 @@ void c24_poll(void)
  * fight). Synchro Scan now works only in Creative Video S or M. */
 #define SS_CAP 0x01f56a58u
 static int ss_submode_ok(void) { u8 m = p_peek8(SS_CAP); return (m == 0x11 || m == 0x12) && p_peek8(SS_CAP + 2) == 1; }
+#ifdef NOVA_G80
+/* port13 G80: the rewritten D_MODE word reads 0x12 in Creative Video M (hardware, 12 Dec 2026), not 0x0d, and no byte
+ * of S2 holds 0x0d there: Creative Video is taken from the capability record instead (byte 2 = 1, read 0x10112 in CV M) */
+static int ss_is_cv(void) { return p_peek8(SS_CAP + 2) == 1; }
+#else
+static int ss_is_cv(void) { return p_peek8(D_MODE) == 0x0d; }
+#endif
 static const u8 HOOK_ORIG[4] = { 0x10, 0xb5, 0x0c, 0x46 };
 static volatile u32 ss_hz;               /* hz*100, 0 = off */
 static volatile i32 ss_anchor = 0x7fffffff;
@@ -497,20 +521,62 @@ static u32 fw_lines(i32 tv, u32 timing)  /* exact re-implementation of 0x28498e 
     u32 k = p_peek16(timing + 0x12);
     return n < k ? k : n;
 }
+/* lowest frequency (Hz x100) that fits in one frame of the current readout, or 0 while the exposure fits. G80 hardware
+ * 17 Dec 2026: 1080 30p reads the sensor at 60 fps (VD 1001 lines), so 50 Hz (1/50 s) was cut to one frame (~1/60 s)
+ * without a word and the banding stayed. sscan_need_hz() lets the UI say so. */
+#ifdef NOVA_G80
+static volatile u32 ss_need, ss_hit;     /* ss_hit: tick of the last frame Synchro Scan set the exposure */
+#endif
 u32 sscan_entry(i32 tv, u32 timing)
 {
     u32 hz = ss_hz;
-    if (hz && (i16)tv == (i16)ss_anchor && p_peek8(D_MODE) == 0x0d && (i16)tv < 0xa00 && ss_submode_ok()) {
+    i32 d = (i32)(i16)tv - (i32)(i16)ss_anchor;
+    /* G80 (hardware, 17 Dec 2026): the Tv reaching this function is not always the menu value: menu 1/125 (S_TV 1792)
+     * arrives as 1768 (= 1/120), while 1/500 arrives exactly. Match within half a 1/3 EV step (85/2) instead of exactly.
+     * Upper bound Tv 10 (1/1024) stays: from Tv 0xa00 up the caller (v12 0x284b16 / G80 0x29b846) runs 0x2848fa
+     * (G80 0x29b632), which recomputes the line count from the Tv and overwrites the override (G80 hardware 17 Dec
+     * 2026: hook hit with Tv 2560 / 2646 and overriding, banding unchanged). Skipping that routine while the override
+     * is active would lift the limit (not done). */
+    if (d < 0) d = -d;
+#ifdef NOVA_G80
+    /* G80 (hardware, 17 Dec 2026): turning the Tv dial gave 1..4 frames at the dial's real shutter (dips up to -1.9 EV in
+     * a 4K 24p clip), because sscan_poll re-anchors only ~5-10 times a second. In Creative Video S / M every Tv reaching
+     * here is the dial's, so the override no longer waits for the anchor. */
+    d = 0;
+#endif
+    if (hz && d <= 42 && ss_is_cv() && (i16)tv < 0xa00 && ss_submode_ok()) {
         u32 q = 1000000000u / hz, r = 1000000000u % hz;
         u32 ns = q * 100u + (r * 100u) / hz;                  /* exposure in ns, 32-bit only */
         u32 n = p_call(0x00284936u | 1, ns, timing, 0, 0);    /* the firmware's ns -> lines (ceil, offset, step) */
         u32 k = p_peek16(timing + 0x12), vd = p_peek16(timing + 4), mg = p_peek16(timing + 0xc);
         if (n < k) n = k;
+#ifdef NOVA_G80
+        if (vd > mg + k && n > vd - mg) {                     /* never longer than one frame (VD - 2 lines) */
+            ss_need = (hz * n + (vd - mg) - 1) / (vd - mg);   /* lines scale with 1/hz: the hz that just fits */
+            n = vd - mg;
+        } else ss_need = 0;
+#else                                                         /* GX80: image full to the byte (b25), no warning */
         if (vd > mg + k && n > vd - mg) n = vd - mg;          /* never longer than one frame (VD - 2 lines) */
+#endif
+#ifdef NOVA_G80
+        ss_hit = p_ticks();
+#endif
         return n;
     }
     return fw_lines(tv, timing);
 }
+#ifdef NOVA_G80
+u32 sscan_need_hz(void) { return ss_hz ? ss_need : 0; }
+/* 1 = Synchro Scan sets the exposure now, 0 = it is on but not acting (not Creative Video S / M, Tv past 1/1000),
+ * -1 = it is on and the mode is Creative Video but not S / M (the case worth telling the user about) */
+int sscan_cv(void) { return ss_is_cv(); }   /* Creative Video: where a Synchro tag means something */
+int sscan_locked(void)
+{
+    if (!ss_hz) return 0;
+    if ((u32)(p_ticks() - ss_hit) < 500u) return 1;
+    return ss_is_cv() && !ss_submode_ok() ? -1 : 0;
+}
+#endif
 static void enc_bw(u32 from, u32 to, u8 *o)                   /* Thumb-2 B.W (T4) */
 {
     i32 off = (i32)(to & ~1u) - (i32)(from + 4);
@@ -524,9 +590,12 @@ int sscan_set(u32 hz_x100)                /* e.g. 5030 = 1/50.30 s; valid 2400..
 {
     u8 b[4];
     if (hz_x100 < 2400 || hz_x100 > 100000) return -1;
-    if (p_peek8(D_MODE) != 0x0d) return -2;                  /* Creative Video only (mode code 0x0d, predicate 0x2b211e) */
+    if (!ss_is_cv()) return -2;                  /* Creative Video only (mode code 0x0d, predicate 0x2b211e) */
     if (!ss_submode_ok()) return -3;                         /* ... and its S or M exposure mode */
     ss_anchor = (i16)p_peek16(S_TV);                         /* the camera keeps showing this standard Tv */
+#ifdef NOVA_G80
+    ss_need = 0;
+#endif
     ss_hz = hz_x100;
     if (same(HOOK_AT, HOOK_ORIG, 4)) { enc_bw(HOOK_AT, (u32)sscan_entry, b); p_code_patch(HOOK_AT, b, 4); }
     return 0;
@@ -560,3 +629,212 @@ void ecm_poll(void)                       /* ~5-10 Hz from NOVA's loop */
         p_ui_call(FN_EC_SET | 1, p_peek8(S_EC), 0, 0, 0);
     }
 }
+
+/* ------------------------------------------------------------------ 4. smooth gain (G80, experimental) */
+#ifdef NOVA_G80
+/* The exposure pipeline (v12 0x285ad0.. / G80 0x29c822) ends with BL 0x2876fc (G80 0x29e480) = "apply to the sensor"
+ * with r2 = the gain (s16, the pipeline's own unit, see below), r3 = integration lines, [sp] = fine correction.
+ * NOVA replaces that BL with sg_apply, which adds sg_off to the gain before calling the original: an ISO change in
+ * steps far finer than the menu's 1/3 EV. Step 1 (17 Dec 2026): probe only. sg_req / sg_off are set from the PC over
+ * USB; sg_seen / sg_calls show what the camera passes. Units of r2 to be measured on the camera. */
+#define SG_SITE 0x00285b1eu                /* BL 0x2876fc in the pipeline */
+#define SG_FN   0x002876fcu
+/* Written from the PC over USB: a 64-byte block of its own, because a USB write into a cache line the CPU keeps
+ * dirty (counters below) is lost on write-back (seen 17 Dec 2026). [0] req (0 off, 1 hook, 2 auto), [1] manual
+ * offset, [2] max step per frame, [3] max total gain, [4] min total gain. Gain 1/256 EV: ISO 200 = -256 (the camera
+ * passes that at ISO 200), 800 = 256, 6400 = 1024. */
+volatile i32 sg_ctl[16] __attribute__((aligned(64))) = { 0, 0, 2, 1024, -256 };
+#define sg_req  sg_ctl[0]
+int sg_menu_on;                            /* Exposure > Smooth ISO (NOVA.CFG smooth_iso): 0 off, 1 auto, 2 manual; the PC's sg_req wins */
+#define SG_REQ  (sg_req ? sg_req : (sg_menu_on == 1 ? 2 : sg_menu_on == 2 ? 3 : 0))
+#define SG_ON(r) ((r) == 2 || (r) == 3)            /* 2 auto (metered), 3 manual (the user's ISO + EC, glided) */
+#define sg_off  sg_ctl[1]
+#define sg_rate sg_ctl[2]
+#define sg_gmax sg_ctl[3]
+#define sg_gmin sg_ctl[4]
+volatile i32 sg_seen, sg_lines;
+volatile u32 sg_calls, sg_state;           /* sg_state: 0 off, 1 hooked, 2 site bytes not the expected BL */
+typedef u32 (*sg_fn_t)(u32, u32, i32, u32, u32);
+/* Auto mode (sg_req == 2): NOVA's own Auto ISO for Creative Video M. AE work values (G80 RAM, hardware 17 Dec 2026,
+ * 1/256 EV each): Bv measured 0x1e0c606 (scene brightness with the camera's own gain taken out, so it follows the
+ * light and our added gain, not the aperture or the ISO setting), Tv 0x1e0c618, Av 0x1e0c622. Sv 0x1e0c61e stays
+ * 1792 whatever ISO is set in CV-M, so the camera's gain passed to the sensor apply stands in for it: exposure
+ * error = Bv + gain - Av - Tv + 520 matches the camera's M meter (0x1e0ff78, 1/3 EV steps, clamped at +-3 EV) at
+ * ISO 1600 and 800, and with +435 of our gain on top. Addresses are G80-native: written as G80A(hi, lo) so the
+ * relocator leaves them alone. */
+#define G80A(hi, lo) (((u32)(hi) << 16) | (u32)(lo))
+volatile i32 sg_auto, sg_err, sg_errf8;     /* sg_errf8 = 8 x the averaged error */
+volatile i32 sg_vec;                         /* virtual-shutter EC in force (1/256 EV), for the PC and the UI */
+volatile i32 sg_tgt, sg_clamp;
+static volatile i32 sg_umax = 768;           /* Exposure > ISO Auto max. (video), as gain: AUTO = 3200 = 768 */
+void sg_set_max(i32 g) { sg_umax = g; }               /* total EC aimed at (camera EC + dial); 1 = held at ISO 200 / 6400 */
+/* Virtual shutter: with Synchro Scan on the sensor always exposes 1/hz, so the Tv dial no longer changes the picture
+ * (the camera's Bv assumes the dial's Tv, so Bv + gain - Av - Tv is the same whatever the dial says). The dial then
+ * acts as exposure compensation through the gain: brightness as if the shutter were the dial's, motion and flicker
+ * of 1/hz. Dial at 1/hz = 0 EV, one stop slower = +1 EV. Only below Tv 0xa00, where Synchro Scan applies. */
+static i32 log2_256(u32 x)                   /* 256 * log2(x), x > 0 */
+{
+    i32 e = 31 - __builtin_clz(x), f = 0, i;
+    u32 m = e >= 16 ? x >> (e - 16) : x << (16 - e);           /* Q16 mantissa in [1, 2) */
+    for (i = 0; i < 8; i++) { m = (u32)(((unsigned long long)m * m) >> 16); f <<= 1; if (m >= 0x20000u) { m >>= 1; f |= 1; } }
+    return e * 256 + f;
+}
+int sg_ec_rev;                               /* Exposure > Wheel EC direction: 1 = faster shutter brightens (NOVA.CFG smooth_ecdir) */
+/* Wheel EC (hardware 17 Dec 2026): a rear-wheel click runs 0x2f7340.., which steps the Tv (0x30b0f6) and hands the
+ * result to 0x2e2c14 (b.w 0x2e6cf8, the Tv setter: S_TV + the wheel's store 0x401e2 / 0x400b6, then the display).
+ * With Synchro Scan on, NOVA takes that BL (0x2f739e): the step is counted as 1/3 EV of exposure compensation and
+ * the setter gets the standard step nearest 1/hz instead, so the display stays at the Synchro shutter and the EC
+ * range is NOVA's own (+-sg_ecmax), not bounded by the wheel's 1/30 .. 1/16000. Same task, same moment as the
+ * click: no polling lag, no lost clicks (a 5-10 Hz poll of the store lost clicks and felt slow). */
+#define SG_TVSITE G80A(0x2f, 0x739e)
+#define SG_TVSET  G80A(0x2e, 0x2c14)
+static volatile i32 sg_uclk;                 /* wheel EC in 1/3 EV clicks */
+static i32 sg_ecmax = 9;                     /* clicks (Exposure > Wheel EC range) */
+void sg_set_ecmax(i32 ev) { sg_ecmax = ev * 3; }
+static volatile int sg_wheel_hold;           /* 1 Synchro holds the shutter (CV S / M): wheel at 1/hz; 2 + Smooth ISO runs: clicks are EV */
+static int sg_wheel_on(void) { return ss_hz && ss_submode_ok(); }
+static i32 sg_anchor_tv(void)
+{
+    i32 n = ((log2_256(ss_hz) - 1701) * 3 + 128) / 256;     /* nearest 1/3 step of 1/hz */
+    return (n * 256 + 2) / 3;                                /* as the camera stores it: 1/100 = 1707, 1/50 = 1451 */
+}
+typedef void (*sg_tvset_t)(u32);
+void sg_tv_click(u32 tv)                     /* replaces BL 0x2e2c14 at 0x2f739e (UI task) */
+{
+    if (sg_wheel_hold && sg_wheel_on()) {                    /* user 17 Dec: the shutter is locked while Synchro holds it */
+        i32 cur = (i16)p_peek16(S_TV), d = (i32)(i16)tv - cur, n;
+        if (sg_wheel_hold < 2) d = 0;                        /* no Smooth ISO: the click does nothing */
+        n = d > 0 ? (d * 3 + 128) / 256 : -((-d * 3 + 128) / 256);
+        if (!n && d) n = d > 0 ? 1 : -1;
+        if (!d) n = 0;
+        if (!sg_ec_rev) n = -n;                              /* slower shutter (lower Tv) = brighter */
+        n += sg_uclk; if (n > sg_ecmax) n = sg_ecmax; if (n < -sg_ecmax) n = -sg_ecmax;
+        sg_uclk = n;
+        tv = (u32)sg_anchor_tv();
+    }
+    ((sg_tvset_t)(SG_TVSET | 1))(tv);
+}
+static i32 sg_virtual_ec(void) { return sg_wheel_on() ? sg_uclk * 256 / 3 : 0; }
+static int sg_cvm(void) { return p_peek8(CAP_REC) == 0x12 && p_peek8(CAP_REC + 2) == 1; }
+static volatile i32 sg_tot, sg_live;          /* total gain aimed at; 1 once sg_tot is seeded from the camera's gain */
+/* Manual (req 3): no metering. The target is the camera's own gain (the ISO the user set) + EC + the virtual-shutter
+ * EC, and the total glides to it: an EC click or an ISO click becomes a smooth S-curve. Two first-order stages in a
+ * row, time-based (the pipeline runs 24..60 times a second depending on the mode): smooth start and end, and a new
+ * click during a glide just bends the curve. 95 % of a change is reached after sg_glide_ms (= 4.74 time constants). */
+static volatile i32 sg_glide_ms = 1000;
+void sg_set_glide(i32 ms) { sg_glide_ms = ms < 100 ? 100 : ms; }
+static i32 sg_s1q, sg_totq, sg_mlive;          /* gain x256 */
+static u32 sg_t;
+static void sg_manual(i32 gain)
+{
+    i32 ec = ((i32)p_peek8(S_EC) - 15) * 256 / 3, vec = sg_virtual_ec();
+    i32 tgt = gain + ec + vec, mx = sg_umax < sg_gmax ? sg_umax : sg_gmax, dt, tau;
+    u32 now = p_ticks();
+    if (!sg_mlive) { sg_s1q = sg_totq = sg_tot << 8; sg_t = now; sg_mlive = 1; }
+    dt = (i32)(now - sg_t); sg_t = now; if (dt < 1) dt = 1; if (dt > 200) dt = 200;
+    sg_vec = vec; sg_tgt = ec + vec;
+    sg_clamp = tgt < sg_gmin || tgt > mx;
+    if (tgt < sg_gmin) tgt = sg_gmin; if (tgt > mx) tgt = mx;
+    tau = sg_glide_ms * 100 / 474;
+    sg_s1q += ((tgt << 8) - sg_s1q) * dt / (tau + dt);
+    sg_totq += (sg_s1q - sg_totq) * dt / (tau + dt);
+    sg_tot = (sg_totq + 128) >> 8; sg_err = tgt - sg_tot;
+    sg_auto = sg_tot - gain;
+}
+static void sg_control(i32 gain, i32 real, int manual)   /* gain: the user's ISO as live-view gain; real: the camera's gain now */
+{
+    if (!sg_live) { sg_tot = gain; sg_live = 1; }
+    if (manual) { sg_manual(gain); return; }
+    sg_mlive = 0;
+    i32 bv = (i16)p_peek16(G80A(0x1e0, 0xc606)), tv = (i16)p_peek16(G80A(0x1e0, 0xc618));
+    i32 av = (i16)p_peek16(G80A(0x1e0, 0xc622));
+    i32 ec = ((i32)p_peek8(S_EC) - 15) * 256 / 3;             /* EC index 15 = 0 EV, 1/3 EV steps */
+    i32 vec = sg_virtual_ec();
+    /* With Synchro on, Bv follows the wheel's Tv (Bv - Tv stays put), so the exposure at 1/hz is metered by
+     * Bv - Tv whatever the wheel shows: no hz term, and the wheel's position changes nothing. Without Synchro, Tv is the real shutter and this is the camera's own meter. */
+    i32 err = bv + real - av - tv + 520 - ec - vec, st, tot;   /* Bv has the camera's real gain taken out */
+    sg_vec = vec; sg_tgt = ec + vec;
+    sg_err = err; sg_errf8 += err - sg_errf8 / 8;               /* ~8-frame average: the Bv reading is noisy */
+    if (sg_errf8 > 64 || sg_errf8 < -64) {                     /* dead zone 1/32 EV: no hunting */
+        st = sg_errf8 / 128; if (st > sg_rate) st = sg_rate; if (st < -sg_rate) st = -sg_rate;
+        if (!st) st = sg_errf8 > 0 ? 1 : -1;
+        sg_tot -= st;
+    }
+    tot = sg_tot;                                               /* total gain ISO 200 .. ISO Auto max (video) */
+    sg_clamp = 0;
+    if (tot < sg_gmin) { sg_tot = sg_gmin; sg_clamp = sg_errf8 > 64; }
+    { i32 mx = sg_umax < sg_gmax ? sg_umax : sg_gmax;          /* never past 6400 (sg_gmax): higher is untested */
+      if (tot > mx) { sg_tot = mx; sg_clamp = sg_errf8 < -64; } }
+    sg_auto = sg_tot - gain;   /* the TOTAL is the state: a change of the camera's own gain (its ISO setting) is made up in the same frame */
+}
+/* for the HUD chip: 1 (Auto) / 2 (Manual) while NOVA's Smooth ISO runs; *iso = the real ISO, *ec = the EC aimed at (1/256 EV),
+ * *lim = 1 while the exposure cannot be reached (ISO held at 200 or 6400) */
+int sg_hud(int *iso, int *ec, int *lim)
+{
+    i32 g, f; u32 m, v;
+    if (!SG_ON(SG_REQ) || sg_state != 1 || !sg_cvm()) return 0;
+    g = sg_seen + sg_off + sg_auto; f = g & 255;                 /* ISO 800 = gain 256: ISO = 400 * 2^(g/256) */
+    m = 65536u + (u32)(f * 168) + (u32)((f * f * 88) >> 8);    /* 2^(f/256), Q16, within 0.3 % */
+    v = (400u * m) >> 16; g >>= 8;                              /* arithmetic: floor */
+    v = g >= 0 ? v << g : v >> -g;
+    *iso = (int)(v >= 1000 ? (v + 50) / 100 * 100 : (v + 5) / 10 * 10);
+    *ec = sg_tgt; *lim = sg_clamp;
+    return SG_REQ == 3 ? 2 : 1;                                    /* 1 Auto, 2 Manual */
+}
+/* Record mode (hardware 18 Dec 2026, Smooth ISO passing through): at ISO 800 the camera passes gain 256 in live view
+ * but 0 while recording (another sensor readout, same picture), and toggles 0 / 256 for about a second as recording
+ * starts. Taken as the user's ISO, that step made Manual glide a stop and the picture drift at every record start and
+ * stop. So the control works on the user's ISO (setting byte S_ISO, as live-view gain: ISO 200 = index 8 = -256) and
+ * the camera's own offset from it (sg_coff: 0 in live view, -256 recording) goes to the sensor unchanged, the same
+ * frame, as the camera does it. S_ISO is no longer written by NOVA: the native display shows the user's ISO, the
+ * NOVA readout the real one. */
+volatile i32 sg_coff;
+u32 sg_apply(u32 a, u32 b, i32 gain, u32 lines, u32 e)
+{
+    i32 r = SG_REQ, base = gain, iso = p_peek8(S_ISO);
+    if (iso >= 4 && iso <= 32) base = (iso - 8) * 256 / 3 - 256;   /* 0 = camera Auto ISO: no user ISO, the gain is it */
+    sg_calls++; sg_seen = base; sg_coff = gain - base; sg_lines = (i32)lines;
+    if (SG_ON(r) && sg_cvm()) sg_control(base, gain, r == 3); else { sg_auto = 0; sg_errf8 = 0; sg_live = 0; sg_mlive = 0; }
+    return ((sg_fn_t)(SG_FN | 1))(a, b, (i32)(i16)(gain + sg_off + sg_auto), lines, e);
+}
+static u32 bl_target(u32 at)               /* Thumb-2 BL (T1) target, 0 if not a BL */
+{
+    u32 h1 = p_peek16(at), h2 = p_peek16(at + 2), s, j1, j2, i1, i2; i32 off;
+    if ((h1 & 0xf800) != 0xf000 || (h2 & 0xd000) != 0xd000) return 0;
+    s = (h1 >> 10) & 1; j1 = (h2 >> 13) & 1; j2 = (h2 >> 11) & 1; i1 = (~(j1 ^ s)) & 1; i2 = (~(j2 ^ s)) & 1;
+    off = (i32)((s << 24) | (i1 << 23) | (i2 << 22) | ((h1 & 0x3ff) << 12) | ((h2 & 0x7ff) << 1));
+    if (s) off -= 1 << 25;
+    return (u32)((i32)at + 4 + off);
+}
+static void sg_bl(u32 at, u32 to)          /* write BL at -> to */
+{
+    u8 b[4]; enc_bw(at, to, b); b[3] |= 0x40;   /* B.W (T4) -> BL (T1): bit 14 of the second halfword */
+    p_code_patch(at, b, 4);
+}
+/* S_ISO is the user's ISO and stays it: NOVA showed the real ISO there until 18 Dec 2026 (sg_iso_show), but with the
+ * byte written the recording's exposure went a stop off. The real ISO is in the NOVA readout. */
+void sg_poll(void)                         /* slow loop */
+{
+    u32 t = bl_target(SG_SITE);
+    sg_wheel_hold = !sg_wheel_on() ? 0 : sg_live && SG_ON(SG_REQ) && sg_state == 1 && sg_cvm() ? 2 : 1;
+    { static i32 snapped;                                     /* wheel to 1/hz once per hold / frequency (Synchro just set, mode change) */
+      if (sg_wheel_hold && sg_wheel_on()) {
+          i32 anc = sg_anchor_tv();
+          if (anc != snapped) { snapped = anc;                  /* the setter through p_ui_call rebooted the camera once (120 Hz preset,
+                                                                 * 17 Dec 2026): write the wheel's store as the setter would; the camera
+                                                                 * copies it to S_TV and the display itself (0x2f6cc6, seen 17 Dec) */
+              if ((i16)p_peek16(S_TV) != anc) {
+                  u32 st = p_peek16(G80A(0x4, 0x00b8)) == p_peek16(G80A(0x1f8, 0x82e8)) ? G80A(0x4, 0x00b6) : G80A(0x4, 0x01e2);
+                  p_poke16(st, (u16)anc); p_poke16(S_TV, (u16)anc); } }
+      } else snapped = 0; }
+    { u32 w = bl_target(SG_TVSITE);                           /* the wheel hook follows Smooth ISO */
+      int want = SG_REQ || ss_hz;                               /* Smooth ISO or Synchro Scan */
+      if (want && w == SG_TVSET) sg_bl(SG_TVSITE, (u32)sg_tv_click);
+      else if (!want && w == ((u32)sg_tv_click & ~1u)) sg_bl(SG_TVSITE, SG_TVSET); }
+    if (SG_REQ) {
+        if (t == ((u32)sg_apply & ~1u)) { sg_state = 1; return; }
+        if (t != SG_FN) { sg_state = 2; return; }
+        sg_bl(SG_SITE, (u32)sg_apply); sg_state = 1;
+    } else if (t == ((u32)sg_apply & ~1u)) { sg_bl(SG_SITE, SG_FN); sg_state = 0; }
+}
+#endif

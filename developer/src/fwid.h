@@ -20,15 +20,31 @@
 static const unsigned int FWID_ADDR[FWID_N] = { 0x000a0080u, 0x000ac160u, 0x000d0208u, 0x000e2204u };
 static const unsigned int FWID_V12[FWID_N]  = { 0xfc36f0b4u, 0xf939f209u, 0xfafff0e8u, 0xfa12f17bu };   /* bl 0x1548f0 / 0x2b53d6 / 0x1b880a / 0x25d62c */
 static const unsigned int FWID_V13[FWID_N]  = { 0xfc32f0b4u, 0xf98ff209u, 0xfb45f0e8u, 0xfa54f17bu };   /* bl 0x1548e8 / 0x2b5482 / 0x1b8896 / 0x25d6b0 */
-/* 12, 13, or 0 (unknown firmware) */
+#ifdef NOVA_G80
+/* port13: G80 (MC361, v1.6) build. The four FWID_ADDR words read on live G80 hardware (image == live, stable,
+ * distinct from both v1.2 and v1.3). A G80-addressed binary (mkg80.py) only runs on G80, so fwid_detect checks
+ * only this signature and returns NOVA_FW on a match (so nova_entry's fw == NOVA_FW accepts it). */
+static const unsigned int FWID_G80[FWID_N]  = { 0xfa19f169u, 0x4a0d0180u, 0x60a61c76u, 0x43614a33u };
+#endif
+/* 12, 13, or 0 (unknown firmware); with NOVA_G80: NOVA_FW on a G80 match, else 0 */
 static inline int fwid_detect(void)
 {
     int m12 = 1, m13 = 1;
+#ifdef NOVA_G80
+    int mg80 = 1;
+#endif
     for (int i = 0; i < FWID_N; i++) {
         unsigned int w = *(volatile const unsigned short *)FWID_ADDR[i] | ((unsigned int)*(volatile const unsigned short *)(FWID_ADDR[i] + 2) << 16);
         m12 &= w == FWID_V12[i]; m13 &= w == FWID_V13[i];
+#ifdef NOVA_G80
+        mg80 &= w == FWID_G80[i];
+#endif
     }
+#ifdef NOVA_G80
+    (void)m12; (void)m13; return mg80 ? NOVA_FW : 0;
+#else
     return m12 ? 12 : m13 ? 13 : 0;
+#endif
 }
 /* file API per version (fwdisp.c only): fs_open, fs_read, fs_close  (v1.3 = v1.2 + 0xd4, hash-matched functions) */
 static const unsigned int FWID_FS_V12[3] = { 0x0031777cu, 0x00317888u, 0x0031787au };

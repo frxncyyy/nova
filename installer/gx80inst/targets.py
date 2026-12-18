@@ -145,6 +145,7 @@ class Decision:
     notes: list = field(default_factory=list)     # informational lines
     profile: Optional[dict] = None
     battery_ok: bool = False
+    battery_checked: bool = False                 # False = this profile has no battery address (G80); gate asks the user
     loader_ok: Optional[bool] = None
     region_released: Optional[bool] = None        # initial-settings state 0, as on the owner's camera
     unrestricted: Optional[bool] = None           # state 0 and PAL latch 0 (owner's effective video state)
@@ -164,6 +165,8 @@ def parse_identity(raw: bytes) -> tuple[str, str]:
 
 
 def area_info(profile: dict, code: int) -> Optional[dict]:
+    if "areas" not in profile:
+        return None
     for k, v in profile["areas"]["known"].items():
         if h(k) == code:
             return dict(v, tested=k in profile["areas"]["tested"] or any(h(x) == code for x in profile["areas"]["tested"]))
@@ -171,8 +174,24 @@ def area_info(profile: dict, code: int) -> Optional[dict]:
 
 
 def classify_state(profile: dict, facts: CameraFacts) -> str:
-    b = profile["blocks"]
+    b = profile.get("blocks")
+    if not b:
+        return "unknown"  # a profile without the state fingerprints cannot classify
     key, hook, ldr = facts.blocks.get("key"), facts.blocks.get("hook"), facts.blocks.get("ldr")
+    if profile.get("runtime_key_reverts"):
+        # G80: the public-key RAM patch is applied only transiently at the update prompt, so at normal
+        # runtime the pubkey block is always the official (Panasonic) one, whether or not NOVA is installed.
+        # The hook block is the stable discriminator: official = stock, loader = NOVA installed. The 'keyed'
+        # intermediate state is not observable at runtime here (the install does key then loader6 in one go;
+        # each flash is verified in the flow, not via this classifier).
+        hk = b.get("hook", {})
+        if hook == hk.get("official"):
+            return "stock"
+        if hook == hk.get("loader"):
+            return "installed"
+        return "unknown"
+    if not all(k in b for k in ("key", "hook", "ldr")):
+        return "unknown"
     if key == b["key"]["official"] and hook == b["hook"]["official"] and ldr == b["ldr"]["official"]:
         return "stock"
     if key == b["key"]["custom"] and hook == b["hook"]["official"] and ldr == b["ldr"]["official"]:
@@ -183,8 +202,9 @@ def classify_state(profile: dict, facts: CameraFacts) -> str:
 
 
 def check_loader_status(profile: dict, facts: CameraFacts) -> Optional[bool]:
-    """True if the loader ran the project's test payload exactly as after the owner's third flash."""
-    if facts.loader_status is None:
+    """True if the loader ran the project's test payload exactly as after the owner's third flash.
+    None when there is nothing to check: no reading, or a model (G80) whose profile defines no loader self-test."""
+    if facts.loader_status is None or "test_payload" not in profile:
         return None
     e = profile["test_payload"]["expect"]
     open_rc, nread, ret, tries, cell = facts.loader_status
@@ -192,9 +212,20 @@ def check_loader_status(profile: dict, facts: CameraFacts) -> Optional[bool]:
             and tries >= e["min_tries"] and cell == h(e["cell"]))
 
 
-UNKNOWN_VERSION = ("This camera has firmware version word 0x{v:04x}, which the installer does not know. "
-                   "Fix: update the camera to Panasonic's official firmware 1.3 the normal way (Panasonic support "
-                   "site, MENU > Setup > Version Disp. shows the version), then start the installer again.")
+UNKNOWN_VERSION = ("This camera's firmware is not one the installer supports (yet). Supported: {supported}. "
+                   "Fix: update the camera to Panasonic's latest official firmware the normal way (Panasonic support "
+                   "site; MENU > Setup > Version Disp. shows the version), then start the installer again. "
+                   "(version word 0x{v:04x})")
+
+
+def supported_list(t) -> str:
+    """Plain list of supported cameras and firmware, from the loaded profiles: 'DMC-GX80 / ... (firmware 1.2, 1.3);
+    DMC-G80 / ... (firmware G80 1.6)'."""
+    groups: dict = {}
+    for p in t.data["firmware"]:
+        key = " / ".join(p["identity"]["models"])
+        groups.setdefault(key, []).append(p["label"])
+    return "; ".join(f"{models} (firmware {', '.join(labels)})" for models, labels in groups.items())
 
 
 def decide(t: Targets, facts: CameraFacts) -> Decision:
@@ -203,7 +234,7 @@ def decide(t: Targets, facts: CameraFacts) -> Decision:
     prof = t.profile(facts.version_word)
     if prof is None:
         u = t.unsupported(facts.version_word)
-        return Decision(False, "n/a", EXIT_REFUSED, [u["message"] if u else UNKNOWN_VERSION.format(v=facts.version_word)])
+        return Decision(False, "n/a", EXIT_REFUSED, [u["message"] if u else UNKNOWN_VERSION.format(v=facts.version_word, supported=supported_list(t))])
     d = Decision(True, "unknown", EXIT_OK, profile=prof)
     d.notes.append(f"firmware {prof['label']} (version word 0x{facts.version_word:04x})")
     model_problem = False
@@ -216,9 +247,13 @@ def decide(t: Targets, facts: CameraFacts) -> Decision:
         man, model = parse_identity(facts.identity)
         d.model = model
         d.notes.append(f"model: {man} {model}")
+        own = prof.get("card_names", {}).get(model)
+        if own:
+            # same package bytes, but the camera only accepts the update file under its own model's name (G85, G81)
+            d.profile = dict(prof, card_name=own)
         if man != ident["manufacturer"] or model not in ident["models"]:
-            d.reasons.append(f"This camera reports itself as '{man} {model}'. Only the Panasonic DMC-GX80 / "
-                             "DMC-GX85 / DMC-GX7MK2 is supported.")
+            d.reasons.append(f"This camera reports itself as '{man} {model}', but this firmware version belongs to "
+                             f"the {' / '.join(ident['models'])}. The installer will not touch it.")
             model_problem = True
 
     if facts.area_code is None:
@@ -235,23 +270,25 @@ def decide(t: Targets, facts: CameraFacts) -> Decision:
             d.notes.append(f"region: {a['name']} (code 0x{facts.area_code:03x}, sold as {a['model']})"
                            + ("" if a["tested"] else " - not tested yet with this installer"))
 
-    if facts.init_state is not None:
-        d.region_released = facts.init_state == prof["unrestricted"]["init_state"]
+    unr = prof.get("unrestricted")
+    if facts.init_state is not None and unr is not None:
+        d.region_released = facts.init_state == unr["init_state"]
         d.notes.append(f"initial-settings state {facts.init_state} "
                        "(0 = regional rules off, like the developer's camera; 1 = retail; 2 = service mode)")
-    if facts.pal_latch is not None and facts.init_state is not None:
-        d.unrestricted = d.region_released and facts.pal_latch == prof["unrestricted"]["pal_latch"]
+    if facts.pal_latch is not None and facts.init_state is not None and unr is not None:
+        d.unrestricted = d.region_released and facts.pal_latch == unr["pal_latch"]
     if facts.hw_latch is not None:
         d.notes.append(f"hardware recording-limit latch: {facts.hw_latch} "
                        "(0 = firmware applies the 29:59 limit, as on the developer's camera; NOVA lifts it)")
 
-    bad = [a for a, want in prof["samples"].items() if not a.startswith("_") and facts.samples.get(a) != want]
+    bad = [a for a, want in prof.get("samples", {}).items() if not a.startswith("_") and facts.samples.get(a) != want]
     if bad:
         d.reasons.append(f"{len(bad)} parts of the camera's firmware differ from Panasonic's official "
                          f"{prof['label']}. Fix: take the card out, take the battery out for 10 seconds, put it back, "
                          "and try again. If it still happens, this camera has modified firmware that the installer "
                          "does not know.")
-    if facts.blocks.get("version") != prof["blocks"]["version"]["official"]:
+    ver_block = prof.get("blocks", {}).get("version")
+    if ver_block is not None and facts.blocks.get("version") != ver_block["official"]:
         d.reasons.append("The firmware version area differs from Panasonic's official firmware.")
 
     d.state = classify_state(prof, facts)
@@ -260,9 +297,10 @@ def decide(t: Targets, facts: CameraFacts) -> Decision:
                          "It will not touch it.")
     d.loader_ok = check_loader_status(prof, facts) if d.state == "installed" else None
 
-    bat = prof["battery"]
-    if facts.battery_code is not None:
+    bat = prof.get("battery")
+    if bat is not None and facts.battery_code is not None:
         d.battery_ok = facts.battery_code in bat["ok_codes"]
+        d.battery_checked = True
         d.notes.append(f"battery: {bat['meaning'].get(str(facts.battery_code), 'unknown')}")
 
     if d.reasons:

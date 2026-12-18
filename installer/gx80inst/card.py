@@ -47,7 +47,9 @@ def plan_files(t: Targets, prof: dict, purpose: str) -> tuple[list, list]:
         name = prof["restore_package"] if purpose == "restore" else purpose.split(":", 1)[1]
         p = prof["packages"][name]
         writes.append((prof["card_name"], f"package '{name}'", package_path(prof, name), p["sha256"], name))
-        if purpose != "restore" and p["result_state"] == "installed":
+        if purpose != "restore" and p["result_state"] == "installed" and "test_payload" in prof:
+            # The loader test file is written only for a model whose profile defines it (GX80/GX85). The G80's
+            # loader flash card carries the signed package alone (preserved card: only G80__V16.bin).
             writes.append((LOADER_FILE, "test payload (loader/payload_a.bin)", test_payload(prof),
                            prof["test_payload"]["sha256"], None))
     elif purpose == "loader-test":      # repair: only the test file the camera's SD loader runs at power-on
@@ -403,14 +405,14 @@ def prepare(t: Targets, prof: dict, card: Path, purpose: str, ui, dry_run: bool 
             verify_package(t, prof, pkg)
 
     # what to move out of the card root into GX80HOLD/<stamp>/
-    tp_sha = prof["test_payload"]["sha256"]
+    tp_sha = prof.get("test_payload", {}).get("sha256")  # a G80 profile has no loader test file
     holds = []
     for f in root_files(card):
         up = f.name.upper()
         if purpose == "final":
             if up == prof["card_name"].upper():
                 holds.append(f)
-            elif up == LOADER_FILE and sha_file(f) == tp_sha:
+            elif tp_sha and up == LOADER_FILE and sha_file(f) == tp_sha:
                 holds.append(f)
         elif purpose == "loader-test":
             if up.endswith(".NOVATMP"):        # a file whose rename never reached the card

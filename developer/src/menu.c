@@ -143,9 +143,10 @@ static void list_layout(int n, int x, int w, int top, int vis)
 static int list_max_scroll(void) { int m = L.y[L.n] - L.vis; return m > 0 ? m : 0; }
 static void list_show(int i, int snap)
 {
+    int vis = LIST_H; L.vis = vis;                            /* the viewport is 36 px shorter with the key hints: using the stale one clips the last row */
     int t = L.scroll_to, top = L.y[i], bot = L.y[i + 1];
     if (i > 0 && L.h[i - 1] == HDR_H && top - HDR_H < t) top -= HDR_H;
-    if (top < t) t = top; if (bot > t + L.vis) t = bot - L.vis;
+    if (top < t) t = top; if (bot > t + vis) t = bot - vis;
     t = clampi(t, 0, list_max_scroll()); L.scroll_to = t; L.fling = 0;
     if (snap) { L.scroll.x = t << 16; L.scroll.v = 0; L.hl.x = L.y[i] << 16; L.hlh.x = L.h[i] << 16; L.hl.v = L.hlh.v = 0; }
 }
@@ -184,7 +185,7 @@ static void add_sect(const char *title, const char *sub, int icon, int kind, int
 }
 void menu_init(const page *const *tabs, int n)
 {
-    g_tabs = tabs; g_ntabs = n; nsects = 0; can_init(); ui_init();
+    g_tabs = tabs; g_ntabs = n; nsects = 0; model_ui_apply(tabs, n); can_init(); ui_init();
     looks_tab = tab_of("look");
     int used[16], tv = tab_of("video"), te = tab_of("expo"), tf = tab_of("focus"), to = tab_of("overlay"), ti = tab_of("interface"), tt = tab_of("tool"), ta = tab_of("about");
     if (ti < 0) ti = tab_of("display");
@@ -224,7 +225,7 @@ void menu_run_app(void (*draw)(int, int, int, int, u32), int (*key)(u32))
     if (draw && sp + 1 < 10) { stk[sp].sel = L.sel; stk[sp].scroll = L.scroll_to; sp++; stk[sp].scr = SC_APP; go_transition(); }
 }
 /* ---------------------------------------------------------------- building screens */
-static void view_add(item *it, const page *pg, int idx) { if (nvr < MAXR) { vr[nvr].it = it; vr[nvr].pg = pg; vr[nvr].idx = (short)idx; nvr++; } }
+static void view_add(item *it, const page *pg, int idx) { if (it->flags & FL_MHIDE) return; if (nvr < MAXR) { vr[nvr].it = it; vr[nvr].pg = pg; vr[nvr].idx = (short)idx; nvr++; } }
 static int skip_in_finetune(const item *it)
 {
     if (it->type == IT_SUB && it->sub && s_has(it->sub->title, "librar")) return 1;   /* the look and LUT browsers: the shelf and Live LUT replace them */
@@ -247,6 +248,7 @@ static void build_view(frame *f)
         if (s->ntabs == 1 && g_tabs[s->tabs[0]]->sub) v_sub = g_tabs[s->tabs[0]]->sub;
     }
     static char sub[96];
+    { int o = 0; for (int i = 0; i < nvr; i++) { if (vr[i].it->type == IT_HEADER && (i + 1 >= nvr || vr[i + 1].it->type == IT_HEADER)) continue; vr[o++] = vr[i]; } nvr = o; }   /* model_ui: no empty sections */
     if (!v_sub) { sub[0] = 0; int k = 0; for (int i = 0; i < nvr && k < 3; i++) if (vr[i].it->type != IT_HEADER) { if (k) s_cat(sub, ", "); s_cat(sub, tr(vr[i].it->label)); k++; } v_sub = sub; }   /* phase 4: the labels translated */
     for (int i = 0; i < nvr; i++) { L.h[i] = vr[i].it->type == IT_HEADER ? HDR_H : ROW_H; const item *it = vr[i].it; knob[i].x = it->type == IT_TOGGLE && it->val && *it->val ? Q16(1) : 0; knob[i].v = 0;
         if (it->type == IT_INT && it->val && !is_wide_int(it)) knob[i].x = knob_of(it); }
@@ -916,6 +918,7 @@ static void prow(int i, int y, int sel)
     }
     int room = rx - right - 14 - lx, w = label_fit(lx, base, it->label, lc, room);
     if (research && w + 60 < room + 40) tag(lx + w + 10, cy, "SOON", C_TEXT3);
+    else if ((it->flags & FL_UNTESTED) && w + 96 < room) tag(lx + w + 10, cy, "UNTESTED", C_TEXT3);
     else if ((it->flags & FL_NEW) && w + 56 < room) tag(lx + w + 10, cy, "NEW", C_ACCENT2);
 }
 static void preview_item(const vrow *v)
@@ -1181,7 +1184,7 @@ static void draw_loading(void)
     if (ta > 0) { int a = ta * 255 >> 12, f = cfg.look; char b[64];
         g_textb_c(&F_XS, 360, BRAND_Y + 8, "FILM LOADED", ALPHA(C_ACCENT, a), 64);
         g_textb_c(&F_XL, 360, NAME_Y + 8 - (4096 - ta) * 12 / 4096, "Loaded", ALPHA(C_TEXT, a), 0);
-        b[0] = 0; s_cat(b, film_name(f)); s_cat(b, "  ·  "); s_cat(b, look_get(f)->name);
+        b[0] = 0; s_cat(b, film_name(f)); if (f > 0) { s_cat(b, "  ·  "); s_cat(b, look_get(f)->name); }   /* f == 0 ("Camera style"): look_get(0) is looks[-1] */
         g_textb_cfit(&F_SM, 360, DESC_Y + 8, b, ALPHA(C_TEXT2, a), 0, 680); }
 }
 static void draw_shelf(void)

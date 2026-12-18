@@ -182,6 +182,11 @@ static void grain_apply(void)
     if (!grain_session && lv) return;
     if (lv <= 0) { g9g_hook_off(); if (grain_state() & 0x100) grain_off(); return; }   /* G9G: Lumix hook out first */
     int lumix = cfg.grain_type == 0;                                    /* G9G: Lumix grain rides on the forced Rough path */
+#ifdef NOVA_G80
+    lumix = 0;   /* port13 G80 (hardware 12 Dec 2026): the blend worker's band call (0x1126d6, laid out exactly as v1.2) is never
+                  * reached for a still on the G80, with the Rough pair forced or not: its grain is applied on another route.
+                  * The Lumix hook would never run, so "Lumix" gives Rough grain here. */
+#endif
     int sz = GRAIN_SIZE_NATIVE;                                         /* slim: the "Grain size (test)" experiment is gone */
     if (grain_set(lv, sz) < 0) { cfg.grain = 1; g9g_hook_off(); grain_off(); set_status("Grain: firmware bytes differ, left off"); return; }
     if (!lumix) g9g_hook_off();                                         /* G9G */
@@ -204,7 +209,16 @@ void feat_apply_rec_limit(void)
 /* video quality override: the UI's quality id for MP4 lives in the settings mirror; ids outside the menu select encoder
  * entries the firmware carries but does not list. The original id is put back when the override is switched off. */
 #define S_BASE 0x01f600c8u
-static const u8 VQ_ID[] = { 0, 0x2a, 0x2d, 0x34, 0x2b, 0x2e, 0x35, 0x2c, 0x2f };   /* C4K and 24.00p ids are left out: no matching sensor readout.
+#ifdef NOVA_G80
+/* port13 G80: G80 quality ids of the same 8 modes. The G80 inserted ids, so they are matched by the quality record
+ * (0x20-byte rows at .data 0x1d99774, found by 0x29467e's twin: id, format 5, size 4 = FHD, fps code, Mbps 0xc8/0x64/0x32,
+ * ALL-I flag, type 2 = unlisted): every G80 record below is byte-identical to the GX80 record of the id it replaces
+ * (12 Dec 2026), and the mode -> encoder entry map is identical for all 199 modes. Order follows VQN. */
+static const u8 VQ_ID[] = { 0, 0x2f, 0x32, 0x39, 0x30, 0x33, 0x3a, 0x31, 0x34 };
+#define G80A(h, l) (((u32)(h) << 12) | (u32)(l))       /* G80 address in two parts: kept out of the v1.2 address rewrite */
+#else
+static const u8 VQ_ID[] = { 0, 0x2a, 0x2d, 0x34, 0x2b, 0x2e, 0x35, 0x2c, 0x2f };
+#endif   /* C4K and 24.00p ids are left out: no matching sensor readout.
    b28: "HD 720 60p" (0x14) removed: the camera's setter derives the Rec Format from the id (0x36c0c8: 0x14 -> format 0,
    AVCHD), so selecting it through the setter would switch the camera to AVCHD. Every remaining id maps to format 5 (MP4). */
 /* b27 (E.29): hidden qualities selected the way the camera menu selects a quality.
@@ -222,28 +236,41 @@ static const u8 VQ_ID[] = { 0, 0x2a, 0x2d, 0x34, 0x2b, 0x2e, 0x35, 0x2c, 0x2f };
  * contain it, so the camera puts a listed quality back itself; if not: Setup > Reset (recording settings). */
 #define QL_ORIG   0x01d2100cu
 #define QL_SET    0x0036c134u
-static const u32 QL_REF_CODE[6] = { 0x209fa0, 0x20a3a8, 0x20a7e8, 0x232db4, 0x3a1404, 0x3bc074 };
+#ifdef NOVA_G80
+/* port13 G80: every word holding the list address 0x1d40fe8: 7 literal-pool words in code, 5 in .data (all read live
+ * over USB, 12 Dec 2026). NOVA's own memory on G80 is 0x822000..0x920000 (program data ends at 0x8215f6). */
+#define QL_NC 7
+static const u32 QL_REF_CODE[QL_NC] = { G80A(0x21c, 0x594), G80A(0x21c, 0x9c8), G80A(0x21c, 0xdb8), G80A(0x23f, 0x1c4), G80A(0x38d, 0x7fc), G80A(0x3b1, 0xf40), G80A(0x3b2, 0x334) };
+static const u32 QL_REF_DATA[5] = { G80A(0x1d44, 0x304), G80A(0x1d44, 0x41c), G80A(0x1d44, 0x51c), G80A(0x1d44, 0x594), G80A(0x1d48, 0x5a4) };
+#define NOVA_LO G80A(0x822, 0)
+#define NOVA_HI G80A(0x920, 0)
+#else
+#define QL_NC 6
+static const u32 QL_REF_CODE[QL_NC] = { 0x209fa0, 0x20a3a8, 0x20a7e8, 0x232db4, 0x3a1404, 0x3bc074 };
 static const u32 QL_REF_DATA[5] = { 0x1d24320, 0x1d24440, 0x1d24538, 0x1d245b0, 0x1d28440 };
+#define NOVA_LO 0x7d0000u
+#define NOVA_HI 0x920000u
+#endif
 #define QL_MAX 48
 static u8 ql_list[8 * QL_MAX] __attribute__((aligned(4)));
 static int vq_saved = -1, ql_on;
 volatile int vq_dbg[8];                                                 /* list rows copied, hidden rows added, refs moved, setter tickets, refusals, restores */
 static int ql_refs_ok(u32 want)
 {
-    for (int i = 0; i < 6; i++) if (p_peek32(QL_REF_CODE[i]) != want) return 0;
+    for (int i = 0; i < QL_NC; i++) if (p_peek32(QL_REF_CODE[i]) != want) return 0;
     for (int i = 0; i < 5; i++) if (p_peek32(QL_REF_DATA[i]) != want) return 0;
     return 1;
 }
 static void ql_point(u32 to)
 {
-    for (int i = 0; i < 6; i++) { u32 v = to; p_code_patch(QL_REF_CODE[i], (const u8 *)&v, 4); }
+    for (int i = 0; i < QL_NC; i++) { u32 v = to; p_code_patch(QL_REF_CODE[i], (const u8 *)&v, 4); }
     for (int i = 0; i < 5; i++) p_poke32(QL_REF_DATA[i], to);
 }
 static int ql_install(void)                                             /* 0 ok, <0 refused (nothing changed) */
 {
     if (ql_on) return 0;
-    for (int i = 0; i < 6; i++) { u32 v = p_peek32(QL_REF_CODE[i]); if (v >= 0x7d0000u && v < 0x920000u) { u32 o = QL_ORIG; p_code_patch(QL_REF_CODE[i], (const u8 *)&o, 4); } }   /* leftovers */
-    for (int i = 0; i < 5; i++) { u32 v = p_peek32(QL_REF_DATA[i]); if (v >= 0x7d0000u && v < 0x920000u) p_poke32(QL_REF_DATA[i], QL_ORIG); }
+    for (int i = 0; i < QL_NC; i++) { u32 v = p_peek32(QL_REF_CODE[i]); if (v >= NOVA_LO && v < NOVA_HI) { u32 o = QL_ORIG; p_code_patch(QL_REF_CODE[i], (const u8 *)&o, 4); } }   /* leftovers */
+    for (int i = 0; i < 5; i++) { u32 v = p_peek32(QL_REF_DATA[i]); if (v >= NOVA_LO && v < NOVA_HI) p_poke32(QL_REF_DATA[i], QL_ORIG); }
     if (!ql_refs_ok(QL_ORIG)) { vq_dbg[4]++; return -1; }
     int n = 0;                                                          /* copy the stock rows */
     for (; n < QL_MAX - 1; n++) { u32 e = QL_ORIG + 8u * (u32)n; if (p_peek16(e) == 0xffff) break; for (int b = 0; b < 8; b++) ql_list[8 * n + b] = p_peek8(e + (u32)b); }
@@ -262,6 +289,8 @@ static int ql_install(void)                                             /* 0 ok,
     ql_point((u32)ql_list); vq_dbg[2]++; ql_on = 1;
     return 0;
 }
+int vq_index_of(u32 id) { for (u32 k = 1; k < sizeof VQ_ID; k++) if ((id & 0x7f) == VQ_ID[k]) return (int)k; return 0; }   /* NOVA's Hidden quality choice of a camera id, 0 = none */
+int p_plain_shooting(void);
 static int vq_is_hidden(u32 id) { for (u32 k = 1; k < sizeof VQ_ID; k++) if ((id & 0x7f) == VQ_ID[k]) return 1; return 0; }
 static u32 vq_stock_fallback(void) { u32 v = p_peek16(QL_ORIG); return v == 0xffff ? 0x28 : v; }   /* first row of the camera's own list */
 /* b30: hidden id = direct writes of the 8 copies + a UI redraw (b29 trace: the setter's apply chain rewrote S+0x1db,
@@ -278,11 +307,23 @@ static u32 vq_stock_fallback(void) { u32 v = p_peek16(QL_ORIG); return v == 0xff
  * (the v1.3 rewrite moves them with those bases). Three Creative-Video heap bytes (menu/UI cache) are not touched. */
 #define VQ_S2 0x01f5d0c8u
 #define VQ_LM 0x01f56a58u
+#ifdef NOVA_G80
+/* port13 G80: the 8 copies by camera RAM diff (Rec Quality 0x14 -> 0x12 in the camera menu, 12 Dec 2026): S+0x276 and
+ * S2+0x971 and U 0x400fe are also the setter 0x334ad8's own stores; S+0x562, S+0x7cf, LM+0xb39, S2-0x3292, S2-0x2fa6
+ * are the twins of the mirrors (same order as below). Base macros without "S_BASE +" so the offset rewrite leaves them. */
+#define VQ_SB 0x01f600c8u
+static u32 vq_addr(int i)
+{
+    switch (i) { case 0: return VQ_SB + 0x276; case 1: return VQ_S2 + 0x971; case 2: return VQ_SB + 0x562; case 3: return VQ_SB + 0x7cf;
+                 case 4: return VQ_LM + 0xb39; case 5: return VQ_S2 - 0x3292; case 6: return VQ_S2 - 0x2fa6; default: return 0x400feu; }
+}
+#else
 static u32 vq_addr(int i)
 {
     switch (i) { case 0: return S_BASE + 0x1db; case 1: return VQ_S2 + 0x8f5; case 2: return S_BASE + 0x4e3; case 3: return S_BASE + 0x777;
                  case 4: return VQ_LM + 0xabd; case 5: return VQ_S2 - 0x32cd; case 6: return VQ_S2 - 0x2fc5; default: return 0x000400f3u; }
 }
+#endif
 static u8 vq_orig8[8]; static int vq_orig_ok;
 /* vq_trace = {id asked, jobs run, restores, 8 bytes right after the job (packed), 8 bytes 2 s later (packed)} */
 volatile u32 vq_trace[8]; static u32 vq_job_t;
@@ -302,14 +343,28 @@ int vq_set_job(u32 id, u32 restore, u32 b, u32 c)
     return 0;
 }
 static int vq_want;                                                    /* hidden id while the option is set, 0 otherwise */
+static void ql_remove(void); static void qv_remove(void);
+/* owner (G80, 12 Dec 2026): a quality chosen by the user (camera menu, Q.MENU, S9) must win over the Hidden quality
+ * override, which put its mode back within 1.5 s. A user choice lets the override go: option back to "Camera menu",
+ * the list / validator patches removed, the user's quality left as chosen (no restore of the pre-override quality). */
+void vq_release(void)
+{
+    if (!cfg.vq && !vq_want) return;
+    cfg.vq = 0; vq_want = 0; vq_saved = -1; vq_orig_ok = 0;
+    { extern int c24_fix_extra; c24_fix_extra = 0; }
+    ql_remove(); qv_remove(); vq_dbg[5]++;
+}
 static void vq_trace_tick(u32 now)
 {
-    static u32 last, pend;
+    static u32 last, pend, t_menu;
     if (vq_job_t && now - vq_job_t >= 2000u) { vq_trace[5] = vq_pack(0); vq_trace[6] = vq_pack(1); vq_job_t = 0; }
-    if (!vq_want || now - last < 500u) return;
+    if (!vq_want) return;
+    if (!p_plain_shooting()) t_menu = now ? now : 1;                          /* a camera menu / Q.MENU is (or was just) open */
+    if (now - last < 500u) return;
     last = now;
     if (p_recording() || p_peek8(S_BASE + 0x15c) != 5) return;                 /* never while recording; MP4 only */
     if (p_peek8(S_BASE + 0x1db) == (u8)vq_want) { pend = 0; return; }
+    if (t_menu && now - t_menu < 3000u && !vq_is_hidden(p_peek8(S_BASE + 0x1db))) { pend = 0; vq_release(); return; }   /* the user's choice */
     if (!pend) { pend = now ? now : 1; return; }                               /* drifted: re-apply after it stayed so 1 s */
     if (now - pend < 1000u) return;
     pend = 0; if (p_ui_call((u32)&vq_set_job | 1, (u32)vq_want, 0, 0, 0) >= 0) vq_trace[7]++;
@@ -330,8 +385,17 @@ void feat_vq_boot_check(void)                    /* b27: a hidden id saved by th
  * Installed only while a hidden quality is selected, removed on "Camera menu"; journalled code patches, original bytes
  * and literal values checked first (v1.3: addresses through the rewrite; a mismatch refuses, vq_dbg[6] bit flags). */
 #define QV_CMP   0x003677f0u                      /* cmp r0,#2 (02 28) + beq (3e d0): one aligned word */
-#define QV_LIT0  0x00367b78u
-#define QV_LIT1  0x00367b7cu
+#ifdef NOVA_G80
+/* port13 G80: the validator 0x2e410c (twin, 1.00) loads each allowed list from two literal pools: list 0 at 0x2e4250
+ * and 0x2e4664, list 1 at 0x2e4254 and 0x2e4654 (6 loads, as the 6 on v1.2); all four words are pointed at the copies. */
+#define QV_NLIT 4
+static const u32 QV_LIT[QV_NLIT] = { G80A(0x2e4, 0x250), G80A(0x2e4, 0x254), G80A(0x2e4, 0x664), G80A(0x2e4, 0x654) };
+static const u8 QV_LTAB[QV_NLIT] = { 0, 1, 0, 1 };
+#else
+#define QV_NLIT 2
+static const u32 QV_LIT[QV_NLIT] = { 0x00367b78u, 0x00367b7cu };
+static const u8 QV_LTAB[QV_NLIT] = { 0, 1 };
+#endif
 #define QV_TAB0  0x0061fa04u
 #define QV_TAB1  0x0061fa2au
 static u16 qv_tab[2][48]; static int qv_on;
@@ -346,26 +410,26 @@ static int qv_install(void)
 {
     if (qv_on) return 0;
     if (p_peek32(QV_CMP) != 0xd03e2802u) { vq_dbg[6] |= 0x100; return -1; }
-    if (p_peek32(QV_LIT0) != QV_TAB0 || p_peek32(QV_LIT1) != QV_TAB1) { vq_dbg[6] |= 0x200; return -1; }
+    for (int i = 0; i < QV_NLIT; i++) if (p_peek32(QV_LIT[i]) != (QV_LTAB[i] ? QV_TAB1 : QV_TAB0)) { vq_dbg[6] |= 0x200; return -1; }
     if (qv_copy(QV_TAB0, qv_tab[0]) < 0 || qv_copy(QV_TAB1, qv_tab[1]) < 0) { vq_dbg[6] |= 0x400; return -1; }
     __asm volatile("dmb ish" ::: "memory");
-    u32 a = (u32)qv_tab[0], b = (u32)qv_tab[1], w = 0xbf002802u;
-    p_code_patch(QV_LIT0, (const u8 *)&a, 4); p_code_patch(QV_LIT1, (const u8 *)&b, 4);
+    u32 w = 0xbf002802u;
+    for (int i = 0; i < QV_NLIT; i++) { u32 a = (u32)qv_tab[QV_LTAB[i]]; p_code_patch(QV_LIT[i], (const u8 *)&a, 4); }
     p_code_patch(QV_CMP, (const u8 *)&w, 4);                           /* cmp r0,#2 ; nop */
     qv_on = 1; vq_dbg[6] |= 1; return 0;
 }
 static void qv_restore_stock(void)                /* also used at start: leftovers of an earlier NOVA instance */
 {
-    u32 a = QV_TAB0, b = QV_TAB1, w = 0xd03e2802u, v;
+    u32 w = 0xd03e2802u;
     if (p_peek32(QV_CMP) == 0xbf002802u) p_code_patch(QV_CMP, (const u8 *)&w, 4);
-    v = p_peek32(QV_LIT0); if (v != QV_TAB0 && v >= 0x7d0000u && v < 0x920000u) p_code_patch(QV_LIT0, (const u8 *)&a, 4);
-    v = p_peek32(QV_LIT1); if (v != QV_TAB1 && v >= 0x7d0000u && v < 0x920000u) p_code_patch(QV_LIT1, (const u8 *)&b, 4);
+    for (int i = 0; i < QV_NLIT; i++) { u32 s = QV_LTAB[i] ? QV_TAB1 : QV_TAB0, v = p_peek32(QV_LIT[i]);
+        if (v != s && v >= NOVA_LO && v < NOVA_HI) p_code_patch(QV_LIT[i], (const u8 *)&s, 4); }
 }
 static void qv_remove(void) { if (!qv_on) return; qv_restore_stock(); qv_on = 0; vq_dbg[6] &= ~1; }
 static void ql_remove(void)
 {
     if (!ql_on) return;
-    for (int i = 0; i < 6; i++) if (p_peek32(QL_REF_CODE[i]) == (u32)ql_list) { u32 o = QL_ORIG; p_code_patch(QL_REF_CODE[i], (const u8 *)&o, 4); }
+    for (int i = 0; i < QL_NC; i++) if (p_peek32(QL_REF_CODE[i]) == (u32)ql_list) { u32 o = QL_ORIG; p_code_patch(QL_REF_CODE[i], (const u8 *)&o, 4); }
     for (int i = 0; i < 5; i++) if (p_peek32(QL_REF_DATA[i]) == (u32)ql_list) p_poke32(QL_REF_DATA[i], QL_ORIG);
     ql_on = 0;
 }
@@ -387,7 +451,7 @@ int br_dbg[4];
  * marking, 4:3 aspect. The sensor window follows the camera's own Aspect Ratio setting, which must match. */
 int og_state(void); int og_set(int mode); int og_is24(void);
 int c24_set(int mode); int c24_state_get(void); void c24_poll(void); int c24_reason_get(void); int c24_fix_poll(void);   /* expo.c (map/expo-timing.md, map/video-fix.md) */
-int sscan_set(u32 hz_x100); void sscan_off(void); void sscan_poll(void);
+int sscan_set(u32 hz_x100); void sscan_off(void); void sscan_poll(void); u32 sscan_need_hz(void); int sscan_locked(void);
 void ecm_set(int on, int autoiso_only); void ecm_poll(void);
 static void gate_apply(void)
 {
@@ -428,13 +492,21 @@ static void c24_apply(void)
  * prime suspect: the genuine 200 Mbps FHD entries keep w17 = 2). Until that is understood the option is hidden and forced
  * to "Camera"; br_experimental (USB / emulator only) keeps the old path testable. Stock reference = the firmware's own .data
  * initialiser in the program image (scatter-load table 0x3c518: 0x7706ec -> 0x1d20000, copied at every boot). */
-volatile u32 br_experimental = 1;               /* 1.0: shipped as "4K bitrate (experimental)": row visible, Camera at every start */
+#ifdef NOVA_G80
+volatile u32 br_experimental = 0;               /* port13 G80: the encoder-table code (mode_entry/rc/r12, DATA_INIT stock image) is
+                                                   GX80 layout: the relocated calls are not twins (audit_calls 0/8) -> row hidden, never run */
+#else
+volatile u32 br_experimental = 1;
+#endif               /* 1.0: shipped as "4K bitrate (experimental)": row visible, Camera at every start */
 #define DATA_RAM  0x01d20000u
 #define DATA_INIT 0x007706ecu
 static u32 stock32(u32 a) { return p_peek32(a - DATA_RAM + DATA_INIT); }
 int br_restore_count, br_check_runs;
 static int br_stock_restore(void)            /* every location the bitrate code can write, compared with stock; repairs */
 {
+#ifdef NOVA_G80
+    return 0;                                   /* port13 G80: see br_experimental */
+#endif
     u32 (*const mode_entry)(u32) = (u32 (*)(u32))(0x341302u | 1), (*const mode_rc)(u32) = (u32 (*)(u32))(0x33c83au | 1),
         (*const mode_r12)(u32) = (u32 (*)(u32))(0x33dca8u | 1);
     int n = 0; br_check_runs++;
@@ -450,6 +522,9 @@ static int br_stock_restore(void)            /* every location the bitrate code 
 }
 static void br_apply(void)
 {
+#ifdef NOVA_G80
+    cfg.br4k = 0; return;                       /* port13 G80: see br_experimental */
+#endif
     if (!br_experimental) cfg.br4k = 0;
     if (cfg.br4k == 0) { if (!p_recording()) br_dbg[0] = -br_stock_restore(); return; }
     u32 (*const mode_entry)(u32) = (u32 (*)(u32))(0x341302u | 1), (*const mode_rc)(u32) = (u32 (*)(u32))(0x33c83au | 1),
@@ -515,6 +590,22 @@ void feat_apply_sscan(void)
     if (r < 0) { cfg.sscan = 0; set_status("Synchro Scan: frequency out of range"); return; }
     set_status("Synchro Scan on (Creative Video)");
 }
+#ifdef NOVA_G80
+/* Synchro Scan longer than one frame of this video mode: the exposure is cut to the frame time (expo.c), so say which
+ * frequency is the lowest that works here, once per frequency (G80 1080 30p: 60 fps readout -> 50 Hz needs >= ~60 Hz) */
+static void sscan_warn_poll(void)
+{
+    static int warned_hz = -1;
+    u32 need = cfg.sscan ? sscan_need_hz() : 0;
+    if (!need) { if (!cfg.sscan) warned_hz = -1; return; }
+    if (warned_hz == cfg.sscan_hz) return;
+    warned_hz = cfg.sscan_hz;
+    { static char m[80]; char *p; u32 h = (need + 9) / 10;      /* 0.1 Hz steps, rounded up */
+      p = s_cat(m, "Synchro Scan: too low for this mode, use "); p += fmt_int(p, (int)(h / 10)); *p++ = '.';
+      *p++ = (char)('0' + h % 10); s_cat(p, " Hz or more");
+      set_status(m); if (menu_is_open()) menu_toast(feat_status(), 5000); }   /* closed: the chip says it (fits 176 px) */
+}
+#endif
 int feat_sscan_text(char *b)                     /* "SS 50.00 Hz"; 0 = off */
 {
     if (!cfg.sscan) { b[0] = 0; return 0; }
@@ -853,6 +944,21 @@ int feat_lut_preview(int idx, u8 *dst)
     if (!ok) return -1;
     int vb = feat_lut_base(idx); lut_blend(dst, dst, ui_lut_strength, vb); return vb;   /* element-wise: in place is fine */
 }
+#ifdef NOVA_G80
+/* NOVA Fn "False colour": on = the pack LUT named "False colour"; off = whatever Live LUT (or none) was on before.
+ * It is in the picture the camera records (the Live LUT sits in the colour stage that feeds LCD and file alike). */
+volatile int fc_request;
+static int fc_prev;
+static void fc_poll(void)
+{
+    if (!fc_request) return;
+    fc_request = 0;
+    int fc = 0; for (int i = 0; i < n_luts && !fc; i++) { const char *a = lut_name[i], *b = "False colour"; while (*a && *a == *b) { a++; b++; } if (!*a && !*b) fc = i + 1; }
+    if (!fc) { feat_note(tr("No False colour LUT"), 2000); return; }
+    if (cfg.lut == fc) { feat_lut_select(fc_prev); feat_note(tr("False colour off"), 1200); }
+    else { fc_prev = cfg.lut; feat_lut_select(fc); feat_note(tr("False colour on"), 1600); }
+}
+#endif
 /* select a Live LUT (1-based, 0 = off) with the base rules above; also used for the base switch of a card LUT */
 void feat_lut_select(int lut1)
 {
@@ -1041,9 +1147,36 @@ int feat_chip_text(char *b)
         if (k == 5) { s_cat(b, tr("NOVA")); b[4] = (char)('0' + bc_steps); b[5] = (char)('a' + a); b[6] = 0; return 5; }   /* hidden chars: redraw per step / frame */
         s_cat(b, tr("NOVA ready"));                        /* the HUD chip slot is 176 px wide: no room for a hint */
         return 6 | (a << 8); } }
+#ifdef NOVA_G80
+    /* 17 Dec 2026 (user): native look. Notes and warnings are a message box above the centre (kind 7) for a few seconds,
+     * NOVA's EV is a readout above the exposure meter (kind 8, with the real ISO; the camera's own ISO shows the user's setting). */
+    if (note_until && (int)(now - note_until) < 0) { s_cat(b, note_txt); return 7; }
+    note_until = 0;
+    { static char wl[48]; static u32 wu; char w[48]; w[0] = 0;
+      if (cfg.hud && cfg.sscan) { u32 need = sscan_need_hz();             /* too low for this mode: banding stays */
+          if (need) { u32 h = (need + 9) / 10; char *p = s_cat(w, "Synchro Scan: "); p += fmt_int(p, (int)(h / 10)); *p++ = '.';
+                      *p++ = (char)('0' + h % 10); *p = 0; s_cat(p, " Hz or more"); }
+          else if (sscan_locked() < 0) s_cat(w, "Synchro Scan: CV S / M only"); }
+      int same = 1; for (int i = 0; same && (w[i] || wl[i]); i++) if (w[i] != wl[i]) same = 0;
+      if (!same) { for (int i = 0; i < 48; i++) { wl[i] = w[i]; if (!w[i]) break; } wu = now + 3000; }               /* a new warning: shown 3 s, like the camera's own */
+      if (w[0] && (int)(now - wu) < 0) { s_cat(b, w); return 7; } }
+    { int iso, ec, lim; int sg_hud(int *iso, int *ec, int *lim);
+      int md = cfg.hud ? sg_hud(&iso, &ec, &lim) : 0;
+      if (md) {                                                                /* "EV ISO A|M": +1.0 873 A */
+          int a = ec < 0 ? -ec : ec, t = (a * 10 + 128) / 256; char *p = b;           /* tenths, rounded */
+          if (t) *p++ = ec < 0 ? '-' : '+';
+          p += fmt_int(p, t / 10); *p++ = '.'; *p++ = (char)('0' + t % 10); *p++ = ' ';
+          p += fmt_int(p, iso); *p++ = ' '; *p++ = md == 2 ? 'M' : 'A'; *p = 0;
+          return 8 | ((lim && (now / 400) % 2) << 8); } }                      /* ISO out of reach: it blinks, like the camera's values */
+#else
     if (note_until && (int)(now - note_until) < 0) { s_cat(b, note_txt); return 3; }
     note_until = 0;
+#endif
+#ifdef NOVA_G80
+    /* Synchro Scan: the SS tag on the shutter value (ovl.c) says when it holds the shutter */
+#else
     if (cfg.hud && cfg.sscan) { feat_sscan_text(b); if (cfg.look) { s_cat(b, "  ·  "); s_cat(b, look_get(cfg.look)->name); } return 1; }   /* Synchro Scan first: the camera shows the standard Tv */
+#endif
     if (cfg.hud && (cfg.look || (cfg.lut > 0 && cfg.lut <= n_luts) || tone_active() || cfg.rec_limit_off)) {
         s_cat(b, cfg.look ? look_get(cfg.look)->name : (tone_active() ? "Tone" : "")); if (cfg.look && tone_active()) s_cat(b, tr(" +tone"));
         if (cfg.lut > 0 && cfg.lut <= n_luts) { if (b[0]) s_cat(b, "  ·  "); s_cat(b, tr("LUT ")); s_cat(b, lut_name[cfg.lut - 1]); }
@@ -1057,10 +1190,57 @@ static void chip_alpha(int w, int h, int a)               /* fade: scale the alp
     int y0, y1; g_clip(0, 0, w, h); if (!g_rows(&y0, &y1)) return;
     for (int y = y0; y < y1; y++) { u32 *r = g_row(y); for (int x = 0; x < w; x++) { u32 c = r[x], al = (c >> 24) * (u32)a / 255; r[x] = (c & 0xffffff) | al << 24; } }
 }
+#ifdef NOVA_G80
+/* native-looking parts (17 Dec 2026, mock-ups approved): white label box with dark text like the camera's "ISO" tag,
+ * and outlined numerals shaded white -> light grey like the camera's bottom row */
+void feat_draw_tag(int x, int y, int w, int h, const char *t, int hollow)   /* hollow: on but not acting (greyed, like Lumix) */
+{
+    if (hollow) { g_fill(x, y, w, h, RGB(150, 150, 150)); g_fill(x + 1, y + 1, w - 2, h - 2, RGBA(16, 16, 16, 200));
+                  g_textb_c(&F_SM, x + w / 2, y + h - 4, t, RGB(165, 165, 165), 0); return; }
+    g_fill(x, y, w, h, RGB(10, 10, 10)); g_fill(x + 1, y + 1, w - 2, h - 2, RGB(242, 242, 242));
+    g_textb_c(&F_SM, x + w / 2, y + h - 4, t, RGB(15, 15, 15), 0);
+}
+static int ev_digits(const font *f, int x, int ctop, int cap, const char *s, int draw)   /* left x, cap top ctop; returns width */
+{
+    int tw = g_text_blob(f, evfont_blob, 0, 0, s, 0, 0), xr = x + tw, ytop = ctop - (f->ascent - cap), y0, y1;
+    if (!draw) return tw;
+    for (int dy = -2; dy <= 2; dy++) for (int dx = -2; dx <= 2; dx++)
+        if ((dx || dy) && dx * dx + dy * dy <= 5) g_text_blob(f, evfont_blob, x + dx, ytop + dy, s, RGB(8, 8, 8), 1);
+    g_text_blob(f, evfont_blob, x, ytop, s, RGB(255, 255, 255), 1);
+    if (!g_rows(&y0, &y1)) return tw;
+    int ct = ctop - 2, cb = ctop + cap;                                     /* cap band: shade 250 -> 205 */
+    for (int y = y0; y < y1; y++) { if (y < ct) continue; u32 *r = g_row(y); int f = 250 - 45 * (y - ct) / (cb - ct > 0 ? cb - ct : 1); if (f < 205) f = 205;
+        for (int i = x - 3; i < xr + 3; i++) { if (i < 0) continue; u32 c = r[i]; if (!(c >> 24)) continue;
+            u32 rr = ((c >> 16) & 255) * (u32)f / 255, gg = ((c >> 8) & 255) * (u32)f / 255, bb = (c & 255) * (u32)f / 255;
+            r[i] = (c & 0xff000000u) | rr << 16 | gg << 8 | bb; } }
+    return tw;
+}
+#endif
 void feat_draw_chip(int w, int h, const char *b, int kind)
 {
     g_clear(0); g_clip(0, 0, w, h);
     int y = (h - 24) / 2, k = kind & 0xff;
+#ifdef NOVA_G80
+    if (k == 7) {                                          /* message box, like the camera's own */
+        g_fill(0, 0, w, h, RGBA(20, 20, 20, 215)); g_rframe(0, 0, w, h, 0, 2, RGB(200, 200, 200));
+        g_textb_cfit(&F_MD, w / 2, h / 2 + 7, b, RGB(245, 245, 245), 0, w - 16);
+        g_noclip(); return;
+    }
+    if (k == 8) {                                          /* EV numerals + tag, then the exact ISO + AUTO / MAN tag (mock-up F) */
+        char ev[8], iso[8]; int i = 0, j = 0; const char *p = b;
+        while (*p && *p != ' ' && i < 7) ev[i++] = *p++; ev[i] = 0; if (*p) p++;
+        while (*p && *p != ' ' && j < 7) iso[j++] = *p++; iso[j] = 0; if (*p) p++;
+        const char *mt = *p == 'M' ? "MAN" : "AUTO";
+        /* fixed fields, numerals right-aligned, tags at the field's right end: nothing moves when a value changes (user 17 Dec) */
+        int xe = 4 + ev_digits(&F_EVS, 0, 0, 27, "-5.0", 0), xi = xe + 18 + ev_digits(&F_EVS, 0, 0, 27, "6400", 0);
+        int ew = ev_digits(&F_EVS, 0, 0, 27, ev, 0), iw = ev_digits(&F_EVS, 0, 0, 27, iso, 0);
+        int t1 = g_text_w(&F_SM, "EV") + 12, t2 = g_text_w(&F_SM, mt) + 12;
+        ev_digits(&F_EVS, xe - ew, 14, 27, ev, 1); feat_draw_tag(xe + 4 - t1, 0, t1, 17, "EV", 0);
+        if (!((kind >> 8) & 1)) ev_digits(&F_EVS, xi - iw, 14, 27, iso, 1);
+        feat_draw_tag(xi + 4 - t2, 0, t2, 17, mt, 0);
+        g_noclip(); return;
+    }
+#endif
     if (k == 5) {                                          /* NOVA  ● ● ○  starting */
         int steps = b[4] - '0', ph = b[5] - 'a', tx = 12;
         const char *st = tr("starting"); int sw = g_text_w(&F_XS, st), tw = 12 + g_textb_w(&F_SM, "NOVA", 48) + 10 + 3 * 13 + 6 + sw + 12;
@@ -1137,8 +1317,14 @@ void feat_screenshot(void)
     X(vq,0,8) X(br4k,0,3) X(open_gate,0,1) X(c24,0,3) X(sscan,0,1) X(lang,0,NOVA_LANG_MAX)
 extern int og_uv; void og_uv_changed(void);
 /* settings that are not fields of cfg: {key, variable, min, max, default} */
+#ifdef NOVA_G80
+extern int sg_menu_on, sg_glide, sg_ec_rev, sg_ecrange;
+#define G80_EXTRA_ITEMS(X) X(smooth_iso, sg_menu_on, 0, 2, 0) X(smooth_glide, sg_glide, 0, 5, 2) X(smooth_ecdir, sg_ec_rev, 0, 1, 0) X(smooth_ecmax, sg_ecrange, 0, 4, 2)
+#else
+#define G80_EXTRA_ITEMS(X)
+#endif
 #define EXTRA_ITEMS(X) X(touch_ctl, menu_touch_on, 0, 1, 1) X(og_uv, og_uv, 0, 1, 0) X(webcam_hud, ucam_hud_on, 0, 1, 0) \
-    X(film_wb, film_wb_on, 0, 1, 1) X(wb_ab, wb_shift_ab, -12, 12, 0) X(wb_gm, wb_shift_gm, -12, 12, 0)
+    X(film_wb, film_wb_on, 0, 1, 1) X(wb_ab, wb_shift_ab, -12, 12, 0) X(wb_gm, wb_shift_gm, -12, 12, 0) G80_EXTRA_ITEMS(X)
 static config cfg_def;                                    /* the defaults, for out-of-range values */
 void feat_defaults(void)
 {
@@ -1385,9 +1571,22 @@ void feat_tick(u32 now, int open)
           if (!rec && br_rec_was && cfg.br4k && now - br_rec_t0 < 3000u) { cfg.br4k = 0; br_apply(); feat_note(tr("4K bitrate: the recording failed, back to Camera"), 6000); }
           br_rec_was = rec; }
         { u32 tf = p_ticks(); int fx = c24_fix_poll(); step_max(5, tf);                      /* [video-fix 7] make our 24.00p file playable in camera */
+          { extern int c24_fix_fhd; if (fx > 0 && c24_fix_fhd) fx = 0; }                    /* owner: a hidden-quality audio repair is silent; only a failure is shown */
           if (fx) { extern char c24_fix_path[], c24_fixed[]; const char *pp = fx > 0 ? c24_fixed : c24_fix_path; static char m[80]; m[0] = 0;
-                    char *q = s_cat(m, fx > 0 ? "24.00p file marked playable: " : "24.00p playback mark FAILED: ");
-                    s_cat(q, pp + (pp[0] ? 8 : 0)); set_status(m); menu_toast(feat_status(), 4000); } }
+                    extern int c24_fix_fhd; const char *fn = pp; for (const char *s = pp; *s; s++) if (*s == '\\') fn = s + 1;   /* file name only: fits the pill */
+                    char *q = s_cat(m, c24_fix_fhd ? (fx > 0 ? "Clip audio repaired: " : "Clip audio repair FAILED: ")
+                                                   : (fx > 0 ? "24.00p file marked playable: " : "24.00p playback mark FAILED: "));
+                    s_cat(q, fn); set_status(m); menu_toast(feat_status(), 4000); } }
         { extern int og_fh_poll(void); if (og_fh_poll()) { cfg.open_gate = 0; set_status("Open gate off: 4K Photo selected (shares the sensor window)"); menu_toast(feat_status(), 2500); } }
-        sscan_poll(); ecm_poll(); }
+        sscan_poll(); ecm_poll();
+#ifdef NOVA_G80
+        fc_poll();
+        sscan_warn_poll(); { extern void sg_poll(void); extern void sg_set_max(i32 g); int i = cfg.g9_isohiv;
+            sg_set_max(i > 0 && i <= 22 ? -256 + ((i - 1) * 256 + 1) / 3 : 768);
+            { extern void sg_set_glide(i32 ms); static const short GL[] = {250, 500, 1000, 2000, 4000, 8000};
+              sg_set_glide(GL[sg_glide >= 0 && sg_glide <= 5 ? sg_glide : 2]); }
+            { extern void sg_set_ecmax(i32 ev); sg_set_ecmax(sg_ecrange >= 0 && sg_ecrange <= 4 ? sg_ecrange + 1 : 3); }
+            sg_poll(); }   /* ISO 200 = -256, 1/3 EV a step; AUTO = 3200 */
+#endif
+        }
 }

@@ -106,6 +106,7 @@ int nm_available(int item, int which_page); /* native state byte of row (which_p
 int nm_value_available(int item, u16 value);/* state byte of the value in the native sub-list (4 = selectable), -1 unknown */
 int nm_get(int item);                       /* current value code or -1 */
 const nm_value *nm_value_info(int item, u16 value);
+int nm_value_count(int item); int nm_value_dynamic(int item);                       /* values of the item's list (Rec Quality: from the camera's own tables) */
 const nm_value *nm_value_at(int item, int k);       /* k-th value of the item's list (0..val_count-1), 0 = none (added by eveS9UI) */
 int nm_value_text(int item, u16 value, char *buf, int max);   /* English label text of a value (or "#glyph") */
 

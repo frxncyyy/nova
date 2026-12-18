@@ -122,10 +122,27 @@ def word_reply(data: bytes) -> int:
     return int.from_bytes(data[4:6], "little")
 
 
+def _libusb_path() -> str:
+    """Locate libusb-1.0. A packaged installer carries its own copy on the library path, so find_library finds it.
+    Running from source, fall back to the DLL/so bundled with the libusb_package wheel (what pip installs), so the
+    installer works without a system libusb. Last resort: the platform's conventional name."""
+    name = ctypes.util.find_library("usb-1.0")
+    if name:
+        return name
+    try:
+        import libusb_package  # optional; present when installed from requirements
+        p = libusb_package.get_library_path()
+        if p:
+            return str(p)
+    except Exception:
+        pass
+    import sys
+    return "libusb-1.0.dll" if sys.platform == "win32" else "libusb-1.0.so.0"
+
+
 class LibUSB:
     def __init__(self):
-        name = ctypes.util.find_library("usb-1.0") or "libusb-1.0.so.0"
-        self.lib = C.CDLL(name)
+        self.lib = C.CDLL(_libusb_path())
         self.ctx = C.c_void_p()
         self.handle = C.c_void_p()
         self.devices = C.POINTER(C.c_void_p)()

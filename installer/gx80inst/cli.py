@@ -21,6 +21,7 @@ import os
 import platform
 import sys
 from pathlib import Path
+from typing import Optional
 
 from . import (EXIT_ABORTED, EXIT_OK, EXIT_REFUSED, EXIT_START, EXIT_VERIFY, EXIT_WRITE, InstallerError,
                __version__, paths, usbshim)
@@ -132,7 +133,9 @@ def cmd_package(t, ui, a) -> int:
 
 
 def nova_zip_arg(a, ui=None):
-    """--nova ZIP, else the release shipped with the installer (data/nova/), else None."""
+    """--nova ZIP, else the release shipped with the installer (data/nova/), else None. Model-agnostic: used by the
+    maintainer `prepare` command, which has no camera. The install/wizard flow instead chooses the bundled release
+    that matches the connected camera's firmware (paths.bundled_nova(label)), so pass explicit_nova(a) there."""
     if getattr(a, "nova", None):
         return Path(a.nova)
     z = paths.bundled_nova()
@@ -141,36 +144,66 @@ def nova_zip_arg(a, ui=None):
     return z
 
 
+def explicit_nova(a):
+    """Only the --nova ZIP a maintainer passed, if any. The bundled release is left to the flow to choose per
+    camera model, so a GX80 zip is never offered to a G80 or the other way round."""
+    return Path(a.nova) if getattr(a, "nova", None) else None
+
+
+def card_profile(t, a, nova: Optional[Path] = None) -> dict:
+    """The firmware profile for the card commands (no camera here): --firmware (id or label, e.g. g80-v1.6 or
+    "G80 1.6"), else the firmware the --nova release is built for, else v1.2. --model names the card file for that
+    model (DMC-G85 / G85 -> G85__V16.bin), as the guided flow does from the camera it reads."""
+    fw = getattr(a, "firmware", None)
+    if not fw and nova is not None:
+        tags = paths._nova_zip_firmwares(nova)
+        fw = next((p["id"] for p in t.data["firmware"] if p["label"] in tags), None)
+    prof = t.profile_by_id("v1.2") if not fw else next(
+        (p for p in t.data["firmware"] if fw in (p["id"], p["label"])), None)
+    if prof is None:
+        raise InstallerError(f"no firmware profile {fw!r}; known: "
+                             + ", ".join(f"{p['id']} ({p['label']})" for p in t.data["firmware"]), EXIT_START)
+    model = getattr(a, "model", None)
+    if model:
+        names = prof.get("card_names", {})
+        own = names.get(model) or names.get("DMC-" + model.upper())
+        if own:
+            prof = dict(prof, card_name=own)
+    return prof
+
+
 def cmd_prepare(t, ui, a) -> int:
-    prof = t.profile_by_id("v1.2")
-    return cardmod.prepare(t, prof, Path(a.card), a.purpose, ui, dry_run=a.dry_run, force=a.force,
-                           nova_zip=nova_zip_arg(a, ui) if a.purpose == "final" else None)
+    nova = nova_zip_arg(a, ui) if a.purpose == "final" else None
+    prof = card_profile(t, a, nova)
+    return cardmod.prepare(t, prof, Path(a.card), a.purpose, ui, dry_run=a.dry_run, force=a.force, nova_zip=nova)
 
 
 def cmd_check_card(t, ui, a) -> int:
-    prof = t.profile_by_id("v1.2")
-    return cardmod.check_card(t, prof, Path(a.card), a.purpose, ui)
+    return cardmod.check_card(t, card_profile(t, a), Path(a.card), a.purpose, ui)
 
 
 def cmd_install(t, ui, a) -> int:
-    sim = a.simulate or ("stock" if a.dry_run and not a.real_camera else None)
+    default_sim = "installed" if getattr(a, "remove", False) else "stock"
+    sim = a.simulate or (default_sim if a.dry_run and not a.real_camera else None)
     if a.simulate and not a.dry_run:
         raise InstallerError("--simulate is only allowed together with --dry-run")
     cam = make_camera(t, ui, sim)
     if a.dry_run:
         ui.box(["DRY RUN: nothing is written to the camera, the card or anywhere else.",
                 "The camera is " + (f"SIMULATED ('{sim}')." if sim else "real, but only read.")])
-    nz = nova_zip_arg(a, ui)
+    nz = explicit_nova(a)
     flow = Flow(t, ui, cam, ScriptRunner(ui, a.dry_run), dry_run=a.dry_run, route=a.route, card=a.card,
                 nova_zip=str(nz) if nz else None, skip_backup=a.skip_backup)
+    run = flow.uninstall if getattr(a, "remove", False) else flow.install
     try:
         if a.dry_run:
-            code = flow.install()
+            code = run()
         else:
             with Lock():
-                code = flow.install()
+                code = run()
     finally:
         ui.result = flow.result_line
+        ui.next_steps = flow.next_steps
     return code
 
 
@@ -214,14 +247,14 @@ def offer_udev_rule(ui) -> None:
 
 def cmd_wizard(t, ui, a) -> int:
     """The text version of the guided installation: computer check, then install or remove NOVA."""
-    ui.box(["GX80 installer " + __version__,
-            "Prepares a Lumix GX80 / GX85 / GX7 Mark II for NOVA. You need: the camera with a FULLY",
+    ui.box(["NOVA installer " + __version__,
+            "Installs or removes NOVA on a supported Lumix camera. You need: the camera with a FULLY",
             "CHARGED battery, its USB cable, its SD card and a card reader on this computer."])
     offer_udev_rule(ui)
     if selftest(t, ui, quiet=True) != EXIT_OK:
         ui.result = "NOT DONE: this computer is not ready (see PROBLEM above). Nothing was changed."
         return EXIT_START
-    nz = nova_zip_arg(a, ui)
+    nz = explicit_nova(a)
     if getattr(a, "demo", False):
         ui.box(["DEMO: simulated camera and card. Nothing is read from or written to any device."])
         flow = Flow(t, ui, FakeCamera(t, getattr(a, "simulate", None) or "stock"), ScriptRunner(ui, True),
@@ -349,6 +382,9 @@ def build_parser() -> argparse.ArgumentParser:
         s.add_argument("card")
         s.add_argument("--for", dest="purpose", required=True,
                        help="flash:key | flash:loader6 | flash:identical | final | restore")
+        s.add_argument("--firmware", help="firmware profile id or label, e.g. g80-v1.6 or 'G80 1.6' (default: the "
+                       "--nova release's firmware, else v1.2)")
+        s.add_argument("--model", help="camera model, names the update file on the card (e.g. DMC-G85 -> G85__V16.bin)")
         if name == "prepare-card":
             s.add_argument("--nova", help="NOVA release .zip to install (with --for final)")
             s.add_argument("--dry-run", action="store_true")
@@ -363,6 +399,12 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--nova", help="NOVA release .zip for the final card step")
     s.add_argument("--skip-backup", action="store_true", help=argparse.SUPPRESS)
     s.set_defaults(fn=cmd_install)
+    s = sub.add_parser("remove", help="remove NOVA: put Panasonic's own firmware back")
+    s.add_argument("--dry-run", action="store_true", help="change nothing; simulated camera unless --real-camera")
+    s.add_argument("--real-camera", action="store_true", help="with --dry-run: read the real camera (read-only)")
+    s.add_argument("--simulate", metavar="SCENARIO", help="with --dry-run: start state of the simulated camera")
+    s.add_argument("--card", help="card folder (otherwise asked when needed)")
+    s.set_defaults(fn=cmd_install, remove=True, route=None, nova=None, skip_backup=False)
     return ap
 
 

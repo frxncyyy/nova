@@ -59,8 +59,9 @@ def verify_package(t: Targets, prof: dict, name: str, data: Optional[bytes] = No
     digest = hashlib.sha256(data).hexdigest()
     if digest != p["sha256"]:
         problems.append(f"SHA-256 {digest} != expected {p['sha256']}")
-    if data[:4] != UPD_MAGIC or data[0x0c:0x0c + len(MODEL_CODE)] != MODEL_CODE:
-        problems.append("not a GX80 (MC262) update package")
+    model = prof["aes5"]["model"].encode("ascii") if "aes5" in prof else MODEL_CODE
+    if data[:4] != UPD_MAGIC or data[0x0c:0x0c + len(model)] != model:
+        problems.append(f"not a {model.decode()} update package for firmware {prof['label']}")
     crc = zlib.crc32(data[0x200:]) & 0xFFFFFFFF
     if struct.unpack_from("<I", data, 0x40)[0] != crc:
         problems.append("outer CRC32 does not match")
@@ -127,7 +128,8 @@ def find_official(prof: dict, explicit: Optional[str] = None) -> Path:
             import zipfile
             try:
                 with zipfile.ZipFile(p) as z:
-                    member = next((n for n in z.namelist() if n.upper().endswith(o["name"].upper())), None)
+                    names = [x.upper() for x in [o["name"]] + o.get("also_named", [])]
+                    member = next((n for n in z.namelist() if n.upper().endswith(tuple(names))), None)
                     if member is None:
                         continue
                     dst = paths.work_dir() / "official" / o["name"]
@@ -213,8 +215,14 @@ def build_package(t: Targets, prof: dict, name: str, out: Path, runner, ui, offi
     if not aes5.selftest():
         raise InstallerError("the built-in AES codec failed its self-test; refusing to build a package", EXIT_VERIFY)
     firmware = off.read_bytes()
+    # per-model content key: GX80 family built in; any other model from a local key file (never committed, never
+    # bundled), checked against this official file before anything is built (aeskey.py)
+    from . import aeskey
+    key = aeskey.validate_against(prof, firmware)
+    _, model = aeskey.resolve(prof)
     patches = recipe_patches(t, prof, name)
-    rebuilt = bytearray(rebuildmod.rebuild(firmware, patches, progress=lambda c: ui.say(f"  patched {c}")))
+    rebuilt = bytearray(rebuildmod.rebuild(firmware, patches, key=key, model=model,
+                                           progress=lambda c: ui.say(f"  patched {c}")))
     bump_header(prof, rebuilt)
     signed = _sign_in_process(t, kp, bytes(rebuilt))
     out.parent.mkdir(parents=True, exist_ok=True)

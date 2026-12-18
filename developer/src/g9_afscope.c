@@ -12,10 +12,17 @@
 #define FW_RECORDING   0x294b0eu   /* (0) movie or 4K-photo/Post-Focus recording */
 #define MFA_ST         0x01d78c68u /* +0 last mode, +1 sub, +2 cause, +3 mode now (0/1/2/3), +4 prev mode */
 #define S_BASE         0x01f600c8u
+#ifdef NOVA_G80                       /* port13 G80: S fields +0x9c (S+0x250 mag == U 0x400cc, read live 14 Dec) */
+#define S_MFA_X        (S_BASE + 0x24cu)
+#define S_MFA_Y        (S_BASE + 0x24eu)
+#define S_MFA_MAG      (S_BASE + 0x250u)
+#define S_DZOOM        (S_BASE + 0x1efu)
+#else
 #define S_MFA_X        (S_BASE + 0x1b0u)
 #define S_MFA_Y        (S_BASE + 0x1b2u)
 #define S_MFA_MAG      (S_BASE + 0x1b4u)
 #define S_DZOOM        (S_BASE + 0x153u)
+#endif
 #define FOCUS_EFF      0x01f607e5u /* 3 MF, 4 AFS, 5 AFC, 6 AFF */
 
 static const u32 SIG[][2] = {

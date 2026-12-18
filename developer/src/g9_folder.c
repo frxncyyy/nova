@@ -1,11 +1,27 @@
 /* g9_folder.c -- feature 8: folder / file name settings, safe part only (pass nightG9F-SET). plat.h only, no patches. */
 #include "g9ports.h"
 
+#ifdef NOVA_G80
+/* port13 G80 (camera RAM, 12 Dec 2026): DCF state {u16 file, u16 folder} at 0x3e21460; "_PANA" at 0x4086e with the
+ * prefix source "PANA" at +6 (6-byte strings on G80); U 0x40844 / 0x40846 / 0x4084a hold folder / file / 999 as on
+ * v1.2 (0x40840 is an extra copy). The pb2 flag setter (v1.2 0xed9188, signature check only) has no G80 match: the
+ * No.Reset action's own signature is the check. Written in parts: kept out of the v1.2 address rewrite. */
+#define DCF_STATE     ((0x3e2146u << 4) | 0u)
+#define EEP_PRE_OFS   6u
+#define G9FO_SETFLAG_CHECK 0
+#else
 #define DCF_STATE     0x03e213e0u   /* pb2 data: +0 u16 next file number, +2 u16 folder number, +0xc drive */
+#define EEP_PRE_OFS   8u
+#define G9FO_SETFLAG_CHECK 1
+#endif
 #define U_FOLDER      0x00040844u
 #define U_FILE        0x00040846u
 #define U_PERFOLDER   0x0004084au
+#ifdef NOVA_G80
+#define EEP_PANA      ((0x4086u << 4) | 0xeu)
+#else
 #define EEP_PANA      0x00052f20u   /* "_PANA" (folder suffix) at +0, "PANA" (file prefix source) at +8 */
+#endif
 #define FW_NORESET    0x003b33d0u   /* Setup "No.Reset" action: firmware confirmation dialog (eveMENU class d) */
 #define FW_NEXTNUM    0x00ed9086u   /* pb2 next-number logic (signature only) */
 #define FW_SETFLAG    0x00ed9188u   /* U 0x4041c |= r0 (signature only) */
@@ -19,8 +35,8 @@ static int same_mem(u32 a, const u8 *b, u32 n) { for (u32 i = 0; i < n; i++) if 
 
 int g9fo_init(void)
 {
-    if (!same_mem(FW_NORESET, sig_noreset, 8) || !same_mem(FW_SETFLAG, sig_setflag, 8)) return inited = G9P_ERR_VERSION;
-    if (p_peek8(EEP_PANA) != '_' || p_peek8(EEP_PANA + 1) != 'P' || p_peek8(EEP_PANA + 8) != 'P') return inited = G9P_ERR_VERSION;
+    if (!same_mem(FW_NORESET, sig_noreset, 8) || (G9FO_SETFLAG_CHECK && !same_mem(FW_SETFLAG, sig_setflag, 8))) return inited = G9P_ERR_VERSION;
+    if (p_peek8(EEP_PANA) != '_' || p_peek8(EEP_PANA + 1) != 'P' || p_peek8(EEP_PANA + EEP_PRE_OFS) != 'P') return inited = G9P_ERR_VERSION;
     return inited = 0;
 }
 int g9fo_apply(const g9fo_cfg *c) { if (!c || c->show_info > 1) return G9P_ERR_ARG; cfg = *c; return 0; }
@@ -31,7 +47,7 @@ int g9fo_get(g9fo_info *o)
     if (inited || !o) return G9P_ERR_VERSION;
     o->next_file = p_peek16(DCF_STATE); o->folder = p_peek16(DCF_STATE + 2);
     o->saved_folder = p_peek16(U_FOLDER); o->saved_file = p_peek16(U_FILE); o->per_folder = p_peek16(U_PERFOLDER);
-    o->prefix = p_peek8(EEP_PANA + 8);
+    o->prefix = p_peek8(EEP_PANA + EEP_PRE_OFS);
     o->valid = (o->folder >= 100 && o->folder <= 999 && o->next_file <= 9999) ? 1 : 0;
     return 0;
 }

@@ -6,10 +6,17 @@ extern int g9_night_toggle(void);                 /* feature 3 (g9_night.c) */
 
 #define S2             0x01f5d0c8u
 #define S_BASE         0x01f600c8u
+#ifdef NOVA_G80                                   /* port13 G80: S2 fields +0x78, S fields +0x9c (mode 0x12 read live at +0x3c0) */
+#define S2_MODE        (S2 + 0x3c0u)
+#define S2_SUBMODE     (S2 + 0x3c1u)
+#define S2_WB          (S2 + 0x3c5u)
+#define S_STYLE        (S_BASE + 0x1fdu)
+#else
 #define S2_MODE        (S2 + 0x348u)              /* mode code: P 0x0b, A 0x10, S 0x11, M 0x12 */
 #define S2_SUBMODE     (S2 + 0x349u)
 #define S2_WB          (S2 + 0x34du)
 #define S_STYLE        (S_BASE + 0x161u)
+#endif
 #define FW_WB_SET      0x36599cu   /* (wb): U 0x40058 (unless desc flag), S+0x140, S2+0x34d, dirty 0x2b53d6 */
 #define FW_WB_AVAIL    0x3659c2u   /* (wb) -> 0 for Flash in 4K-photo / restricted modes */
 #define FW_WB_MODEMEM  0x39ac40u   /* (mode, sub, wb): U 0x4009a / 0x4007d (what Q.MENU does after the setter) */
@@ -136,6 +143,10 @@ void g9_fnx_key_filter(u32 *ks, u32 hold_mask)    /* key task, right after the f
         if (cfg.lock_dial)   drop |= K_DIAL;
         if (cfg.lock_disp)   drop |= K_DISP;
         ks[0] &= ~drop; ks[1] &= ~drop;
+#ifdef NOVA_G80
+        if (cfg.lock_dial) { *(volatile i16 *)((u8 *)ks + 0x28) = 0; *(volatile i16 *)((u8 *)ks + 0x2c) = 0; }   /* port13 G80 deltas */
+#else
         if (cfg.lock_dial) { *(volatile i16 *)((u8 *)ks + 0x26) = 0; *(volatile i16 *)((u8 *)ks + 0x2a) = 0; }
+#endif
     }
 }

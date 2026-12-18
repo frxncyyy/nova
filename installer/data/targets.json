@@ -648,6 +648,329 @@
     "addr": "0x49000",
     "len": 49152
    }
+  },
+  {
+   "id": "g80-v1.6",
+   "label": "G80 1.6",
+   "version_word": "0x0160",
+   "_status": "working: recognizes the camera (model/region/firmware/settings) and classifies stock vs NOVA-installed from the hook block (all read live 14 Dec 2026). Still to confirm with a full install run: the per-flash verification (ldr.official stock fingerprint, loader_status/test_payload expect{}), and one real stock->install->remove cycle. See developer/docs/G80-STATUS.md (path B).",
+   "official_package": {
+    "name": "G80__V16.bin",
+    "sha256": "49aa4cc9d1a511198749c8de5f1a48212f7bec8739ffe913c0c77b4f7f8c8c6e",
+    "size": 76730368,
+    "also_named": [
+     "G81__V16.bin",
+     "G85__V16.bin"
+    ],
+    "_also_named": "Panasonic's G81 and G85 downloads hold the same file byte for byte (same SHA-256, checked 16 Dec), only named for that model.",
+    "search": [
+     "firmware/G80__V16.bin",
+     "firmware/G85__V16.bin",
+     "firmware/G81__V16.bin",
+     "~/Downloads/G80__V16.bin",
+     "~/Downloads/G85__V16.bin",
+     "~/Downloads/G81__V16.bin"
+    ],
+    "download": "DMC-G80/G81/G85 body firmware Ver.1.6 (unpack it to get G80__V16.bin, G81__V16.bin or G85__V16.bin: same file)",
+    "download_site": "https://av.jpn.support.panasonic.com/support/global/cs/dsc/download/fts/dl/g80_g81_g85.html"
+   },
+   "calibration_ram": {
+    "_comment": "Settings/calibration area (service area 0x20, 49152 bytes) mirrored in RAM at service address 0x80000000 + addr. Read through the same 1 KiB block reads (opcode 0x5c) as the camera check: seconds, where the slow word-by-word copy (opcode 0x38) stalls at 0% on G80. Verified on the owner's live G80 2026-12-14: reads Panasonic DMC-G80 identity at +0xBD40, 49152 bytes, full byte variety. Same settings address as GX80 (0x49000); the quick copy still validates the bytes and falls back to the slow copy if they are not the camera's calibration.",
+    "addr": "0x49000",
+    "len": 49152
+   },
+   "aes5": {
+    "model": "MC361",
+    "key_file": "g80_aes5.key",
+    "search": [
+     "installer/project/keys/g80_aes5.key",
+     "~/.nova/g80_aes5.key"
+    ],
+    "_note": "The MC361 content key is not shipped: the tester supplies it as a local file (32 hex characters)."
+   },
+   "identity": {
+    "area": "0x20",
+    "word_index": "0x5ea0",
+    "words": 24,
+    "manufacturer": "Panasonic",
+    "models": [
+     "DMC-G80",
+     "DMC-G85",
+     "DMC-G81"
+    ],
+    "_note": "word_index 0x5ea0 CONFIRMED live 14 Dec: the camera reports 'Panasonic DMC-G80' through it."
+   },
+   "settings": {
+    "init_state_addr": "0x40426",
+    "area_code_addr": "0x40428",
+    "region_gate_addr": "0x4025b",
+    "_note": "init_state/area_code/region_gate confirmed live (0, 0x109, 0x0c). pal_latch/hw_latch addresses not yet found on G80 -> omitted (optional)."
+   },
+   "unrestricted": {
+    "init_state": 0,
+    "pal_latch": 0,
+    "_note": "init_state 0 = regional rules off (same meaning as GX80, confirmed live). pal_latch value unconfirmed."
+   },
+   "packages": {
+    "key": {
+     "file": "candidates/g80_v16_key_v161_signed.bin",
+     "sha256": "c41c83f11a40f673cc92f69ec4869d20a03e53c6d12b42fcd89f036ce52a7d17",
+     "size": 76730368,
+     "result_state": "keyed",
+     "recipe": [
+      {
+       "kind": "pubkey",
+       "component": "program",
+       "offset": "0x67e2ce"
+      }
+     ]
+    },
+    "loader6": {
+     "file": "candidates/g80_v16_loader6_v161_signed.bin",
+     "sha256": "7e8b37ef00949e8ade983d9608b412704300a9e773c0f8dc5afffe1a11b9f09c",
+     "size": 76730368,
+     "result_state": "installed",
+     "recipe": [
+      {
+       "kind": "loader_json",
+       "path": "dist/g80/loader_v6_g80.json",
+       "component": "program",
+       "link_base": "0x20000"
+      },
+      {
+       "kind": "pubkey",
+       "component": "program",
+       "offset": "0x67e2ce"
+      }
+     ]
+    },
+    "identical": {
+     "file": "candidates/g80_v16_identical_v161_signed.bin",
+     "size": 76730368,
+     "result_state": "stock",
+     "recipe": [],
+     "sha256": "935bc1ca0ce12b4055a4baa44e740356a8432c16de63d950e6cbf57db61b3606",
+     "history": "Stock G80__V16.bin content, NOVA-signed, header-bumped (no program patch). The back-to-stock package for Remove NOVA. Built locally from the tester's own Panasonic file; never committed/bundled."
+    }
+   },
+   "routes": {
+    "tested": {
+     "packages": [
+      "key",
+      "loader6"
+     ],
+     "note": "The two G80 flashes: key, then loader6. Default."
+    },
+    "uninstall": {
+     "packages": [
+      "identical"
+     ],
+     "note": "Remove NOVA: one flash of the stock-content package, back to Panasonic firmware."
+    }
+   },
+   "default_route": "tested",
+   "ram_key": {
+    "tool": "g80_pubkey_patch",
+    "mode": "normal-mode-update-prompt",
+    "key_addr": "0x0069e1ce",
+    "block": "key",
+    "official_key_sha256": "364afa9f8a083f2f84afbad68e62b53b96d5e30d67d757ca6979b5ce16f97bc6",
+    "key_offsets": ["0x1ce", "0x2ce"],
+    "note": "G80 keeps the update-verify pubkey at one of two RAM offsets depending on boot layout: 0x1ce (snapshot) or 0x2ce (post-reboot/update-prompt, see developer notes). official_key_sha256 is the sha256 of the 64-byte official P-256 pubkey; the apply step locates it at whichever of key_offsets holds it and writes the project key exactly there. key_addr is the legacy fixed offset (snapshot layout), kept for reference."
+   },
+   "header_bump": [
+    {
+     "offset": "0x1c",
+     "old": "0x60",
+     "new": "0x61"
+    },
+    {
+     "offset": "0x2bc",
+     "old": "0x60",
+     "new": "0x61"
+    }
+   ],
+   "areas": {
+    "_comment": "G80 area (market suffix) codes, transcribed from the G80 1.6 firmware's area table (program 0x4853fe; same layout and codes as the GX80 table 0x4668a6, plus 0x128-0x12e). Market model per code follows the GX80 table (GX85 markets -> G85). Seen live: 0x109 (owner's G80, 14 Dec), 0x122 (tester's DMC-G85, NOVA 1.0.4 running, 17 Dec); the rest install with a not-tested note.",
+    "tested": [
+     "0x109",
+     "0x122"
+    ],
+    "known": {
+     "0x100": {
+      "name": "JP",
+      "model": "G8"
+     },
+     "0x001": {
+      "name": "P",
+      "model": "G85"
+     },
+     "0x122": {
+      "name": "PP (live, G85)",
+      "model": "G85"
+     },
+     "0x00c": {
+      "name": "PC",
+      "model": "G80"
+     },
+     "0x103": {
+      "name": "PL",
+      "model": "G80"
+     },
+     "0x102": {
+      "name": "EG",
+      "model": "G80"
+     },
+     "0x109": {
+      "name": "EB (live)",
+      "model": "G80"
+     },
+     "0x10b": {
+      "name": "GN",
+      "model": "G85"
+     },
+     "0x104": {
+      "name": "GD",
+      "model": "G85"
+     },
+     "0x105": {
+      "name": "GC",
+      "model": "G85"
+     },
+     "0x106": {
+      "name": "GT",
+      "model": "G85"
+     },
+     "0x107": {
+      "name": "GK",
+      "model": "G85"
+     },
+     "0x108": {
+      "name": "EF",
+      "model": "G80"
+     },
+     "0x10a": {
+      "name": "EE",
+      "model": "G80"
+     },
+     "0x10e": {
+      "name": "GJ",
+      "model": "G80"
+     },
+     "0x10f": {
+      "name": "SG",
+      "model": "G80"
+     },
+     "0x110": {
+      "name": "LB",
+      "model": "G80"
+     },
+     "0x111": {
+      "name": "EC",
+      "model": "G80"
+     },
+     "0x112": {
+      "name": "GH",
+      "model": "G85"
+     },
+     "0x113": {
+      "name": "EP",
+      "model": "G80"
+     },
+     "0x11b": {
+      "name": "GA",
+      "model": "G80"
+     },
+     "0x11d": {
+      "name": "JP (2)",
+      "model": "G8"
+     },
+     "0x015": {
+      "name": "OLY",
+      "model": "G80"
+     },
+     "0x124": {
+      "name": "RE",
+      "model": "G80"
+     },
+     "0x128": {
+      "name": "GC (2)",
+      "model": "G85"
+     },
+     "0x129": {
+      "name": "GA (2)",
+      "model": "G80"
+     },
+     "0x12a": {
+      "name": "EG (2)",
+      "model": "G80"
+     },
+     "0x12b": {
+      "name": "EP (2)",
+      "model": "G80"
+     },
+     "0x12c": {
+      "name": "EF (2)",
+      "model": "G80"
+     },
+     "0x12d": {
+      "name": "EB (2)",
+      "model": "G80"
+     },
+     "0x12e": {
+      "name": "EC (2)",
+      "model": "G80"
+     }
+    }
+   },
+   "runtime_key_reverts": true,
+   "blocks": {
+    "_comment": "SHA-256 of 1 KiB RAM blocks (service addr = 0x80000000 + linked). G80 differs from GX80: the pubkey RAM patch is transient (applied at the update prompt), so at runtime key is ALWAYS official. State is read from the HOOK block: official=stock, loader=NOVA installed (runtime_key_reverts). Captured 14 Dec 2026 from the developer's camera (NOVA installed): hook.loader/ldr.loader/key.official/version.official read live; hook.official reverse-derived from the known 4-byte loader branch (0x2c9c4c fff781fc<->75f5d8f9), exact because the install touches only those 4 bytes in this block; key.custom computed by splicing the NOVA pubkey. ldr.official (stock) not yet captured (needs a stock camera) and not required: classify keys on hook.",
+    "key": {
+     "addr": "0x69e000",
+     "len": 1024,
+     "official": "d149f52c2febee9bcc2c9025dcd2de2db5c7c560c0985d2c2245dfd94436e430",
+     "custom": "71f40dbdd471e1fd9105ccb9339ddb1b4dec4d469de558c1264e8fd97a11bc21"
+    },
+    "hook": {
+     "addr": "0x2c9c00",
+     "len": 1024,
+     "official": "fb9319136c555741ba945f8a5a99d8258f32163ad0a3e95324101e1cb50a3c29",
+     "loader": "005eae82f760525023dc3acb34be2fae11091389096796561ea035a78b65d666"
+    },
+    "ldr": {
+     "addr": "0x3f000",
+     "len": 256,
+     "loader": "6536ea446667c60964c455d14a932f2c10ce995bcf5bb7b76b874a40759fff04"
+    },
+    "version": {
+     "addr": "0xa0000",
+     "len": 1024,
+     "official": "6596a49023d15a39c8cf770fd8f702d8f4d225425c8f3f89052b4e9e2fb70df5"
+    }
+   },
+   "card_name": "G80__V16.bin",
+   "card_names": {
+    "_comment": "The camera only accepts the update file under its own model's name; the package bytes are the same (Panasonic's G80/G81/G85 1.6 files share one SHA-256; tester's G85 accepted the renamed G80 file, 16 Dec).",
+    "DMC-G85": "G85__V16.bin",
+    "DMC-G81": "G81__V16.bin"
+   },
+   "battery": {
+    "bar_code_addr": "0x1dad9d1",
+    "ok_codes": [
+     1
+    ],
+    "meaning": {
+     "1": "3 bars (full)",
+     "2": "2 bars",
+     "3": "1 bar",
+     "4": "empty",
+     "5": "exhausted",
+     "6": "error"
+    },
+    "_note": "Found 14 Dec 2026 by draining the live camera: this byte stepped 1->2->3 as the on-screen bars went 3->2->1 (same coding as GX80). Codes 4-6 assumed per GX80. 9 cells tracked in lockstep; this isolated device-status field chosen over the triple-buffered log cluster at 0x1d96xxx/0x1d98xxx/0x1d9b5xx."
+   },
+   "restore_package": "identical"
   }
  ]
 }

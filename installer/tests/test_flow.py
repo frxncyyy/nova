@@ -144,7 +144,7 @@ class TestRealFlowSimulated(FlowBase):
         self.assertEqual(called, [])
 
     def test_refused_camera_says_why_and_changes_nothing(self):
-        for scen, word in (("version=0x0110", "official firmware 1.3"), ("badmodel", "DMC-GX9"),
+        for scen, word in (("version=0x0110", "latest official firmware"), ("badmodel", "DMC-GX9"),
                            ("stock,area=0x10d", "region code")):
             cam = FakeCamera(T, scen)
             flow, ui, _ = self.real_flow(cam, self.happy(cam), ram_key_fn=lambda prof: self.fail("write"))

@@ -72,6 +72,7 @@ def help_message(core, checks, helptext, url: str | None) -> dict:
     else:
         actions.append({"label": "Open obsproject.com", "kind": "url", "value": helptext.OBS_URL})
         actions.append({"label": "Copy the stream address", "kind": "copy", "value": url})
+        actions.append({"label": "Copy the OBS address (picture + sound)", "kind": "copy", "value": url + "obs"})
         if osn == "windows":
             actions.append({"label": "Open Zadig (USB driver)", "kind": "url", "value": helptext.ZADIG_URL})
     return {"title": "Set up", "text": text, "actions": actions}

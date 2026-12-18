@@ -175,6 +175,16 @@ static int text16(const font *f, int x, int ytop, const char *s, u32 c, int trac
     return (pen - x * 16 + 8) >> 4;
 }
 static int raw_w(const font *f, const char *s, int track) { return text16(f, 0, 0, s, 0, track, 0); }
+#ifdef NOVA_G80
+/* a font whose glyphs live in a blob of its own (F_EVS, evfont.c); ASCII only, no kerning; draw 0 = measure */
+int g_text_blob(const font *f, const u8 *blob, int x, int ytop, const char *s, u32 c, int draw)
+{
+    int pen = x * 16;
+    for (; *s; s++) { int gi = find(f, (u8)*s); if (gi < 0) continue;
+        if (draw) glyph_draw(&f->g[gi], blob, (pen + 8) >> 4, ytop, c); pen += f->g[gi].adv16; }
+    return (pen - x * 16 + 8) >> 4;
+}
+#endif
 int g_text_w(const font *f, const char *s) { return raw_w(f, tr(s), 0); }
 int g_text(const font *f, int x, int y, const char *s, u32 c) { return text16(f, x, y, tr(s), c, 0, 1); }
 void g_text_r(const font *f, int xr, int y, const char *s, u32 c) { s = tr(s); text16(f, xr - raw_w(f, s, 0), y, s, c, 0, 1); }

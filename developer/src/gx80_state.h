@@ -63,7 +63,17 @@ static inline int st_iso_is_auto(void)   { int i = st_iso_index_raw(); return i 
 #define ST_MODE_A 0x10
 #define ST_MODE_S 0x11
 #define ST_MODE_M 0x12
-static inline int st_mode(void)          { return ST_R8(ST_S2 + 0x348); }
+#ifdef NOVA_G80
+/* port13 G80: S2 fields +0x78, S fields +0x9c (offset votes; mode/WB read live 14 Dec) */
+#define ST_OFF_MODE 0x3c0
+#define ST_OFF_WB   0x3c5
+#define ST_OFF_PSTY 0x1fd
+#else
+#define ST_OFF_MODE 0x348
+#define ST_OFF_WB   0x34d
+#define ST_OFF_PSTY 0x161
+#endif
+static inline int st_mode(void)          { return ST_R8(ST_S2 + ST_OFF_MODE); }
 static inline int st_mode_is_pasm(void)  { int m = st_mode(); return m == 0x0b || m == 0x10 || m == 0x11 || m == 0x12; }
 static inline int st_is_bulb(void)       { return st_tv_apex256() == 0x4000 && st_mode() == ST_MODE_M; }
 /* Physical mode-dial code from the last key event (+0x2a). CERTAIN. Ladder-2 codes P 0x0b, A 0x10, S 0x11,
@@ -72,7 +82,7 @@ static inline int st_mode_dial(void)     { return ST_R8(ST_EVT + 0x2a); }
 
 /* White balance mode, u8 (S2+0x34d). Storage CERTAIN (Wi-Fi WB set path 0x39be5c / 0x36599c);
  * 0 = AWB LIKELY (dump 0); 0x0d = colour-temperature mode CERTAIN (then Kelvin below is used). */
-static inline int st_wb_mode_raw(void)   { return ST_R8(ST_S2 + 0x34d); }
+static inline int st_wb_mode_raw(void)   { return ST_R8(ST_S2 + ST_OFF_WB); }
 static inline int st_wb_kelvin(void)     { return ST_R16(ST_S + 0x142); }   /* U 0x4005a, LIKELY K */
 
 /* Drive mode code, u8 (S2+0x37e; copies U 0x401cf / S+0x2b7; setter 0x229aec). Storage CERTAIN.
@@ -92,7 +102,7 @@ static inline int st_af_area_raw(void)   { return ST_R8(ST_S + 0xfe); }
 /* Metering mode (S+0x158 = U 0x70; Wi-Fi type 0x10 readback). Menu order 1,2,0 = Multi, Centre, Spot: LIKELY. */
 static inline int st_metering_raw(void)  { return ST_R8(ST_S + 0x158); }
 /* Photo style (S+0x161 = U 0x79). CERTAIN: 0 Std 1 Vivid 2 Natural 3 Mono 4 L.Mono 5 Scenery 6 Portrait 7 Custom. */
-static inline int st_photo_style(void)   { return ST_R8(ST_S + 0x161); }
+static inline int st_photo_style(void)   { return ST_R8(ST_S + ST_OFF_PSTY); }
 /* Picture quality code (S2+0x350): menu values 0,1,4,5,3; 3 = RAW only LIKELY (capacity check, map §2.2). */
 static inline int st_quality_raw(void)   { return ST_R8(ST_S2 + 0x350); }
 /* Picture size (S2+0x34e, u16, bit 15 masked by firmware) and aspect (S2+0x358: 0x100 4:3, 0x200 3:2,
@@ -112,7 +122,17 @@ static inline int st_selftimer_raw(void)  { return ST_R8(ST_S + 0x160); }
 static inline int st_cam_mode(void)      { return ST_R32(0x01d78cd0u) ? 6 : (int)ST_R32(0x01d78cb0u); }
 /* Movie recording in progress: S2+0x3d1 (normal movie) or S2+0x8f7 (4K-Photo/Post-Focus burst recording).
  * CERTAIN (set 1 by rec start 0x29470a, cleared by 0x294e06; same test as firmware 0x294b0e(0)). */
-static inline int st_recording(void)     { return ST_R8(ST_S2 + 0x3d1) != 0 || ST_R8(ST_S2 + 0x8f7) != 0; }
+#ifdef NOVA_G80
+/* port13 G80: same getters (v1.2 0x294afe/0x294aee <-> G80 0x2a424e/0x2a423e, identical code), fields moved */
+#define ST_S2_REC     0x449
+#define ST_S2_REC_BST 0x973
+#define ST_S2_SDBUSY  0x4ec          /* twin of v1.2 0x295dd6/0x295df4: G80 0x2a55da/0x2a55f8 */
+#else
+#define ST_S2_REC     0x3d1
+#define ST_S2_REC_BST 0x8f7
+#define ST_S2_SDBUSY  0x474
+#endif
+static inline int st_recording(void)     { return ST_R8(ST_S2 + ST_S2_REC) != 0 || ST_R8(ST_S2 + ST_S2_REC_BST) != 0; }
 /* Elapsed recording time, s32 seconds (S2+0x3c8; -1 right after start). CERTAIN storage, LIKELY units. */
 static inline int st_rec_seconds(void)   { int s = ST_RS32(ST_S2 + 0x3c8); return s < 0 ? 0 : s; }
 /* Remaining movie time, seconds (S2+0x3b4; firmware switches to S2+0x3c0 in some 4K-photo states,
@@ -127,7 +147,7 @@ static inline int st_shots_left(void)    { return ST_RS32(ST_S2 + (ST_R8(0x1f607
 static inline int st_card_state_raw(void)  { return ST_R8(0x01d78682u); }          /* 0 = no card */
 static inline int st_card_present(void)    { return st_card_state_raw() != 0; }
 static inline int st_card_protected(void)  { return ST_R8(0x01d78681u) == 1; }
-static inline int st_card_busy(void)       { return ST_R8(ST_S2 + 0x474) != 0; }   /* Wi-Fi sd_access, LIKELY */
+static inline int st_card_busy(void)       { return ST_R8(ST_S2 + ST_S2_SDBUSY) != 0; }   /* Wi-Fi sd_access, LIKELY */
 static inline st_u32 st_card_free_clusters(void) { return ST_R32(0x01d78698u); }
 static inline st_u32 st_card_cluster_bytes(void) { return ST_R32(0x01d786a0u); }
 static inline st_u32 st_card_free_mb(void) {
@@ -203,11 +223,21 @@ static inline int st_touch_lcd_x(int x)  { return x + (x >> 3); }   /* *9/8 with
 /* ================================================================================================
  * 5. Dials (raw key-scan struct, valid right after 0x164f82 returns, i.e. inside the 0x1651da hook)
  * ================================================================================================ */
+#ifdef NOVA_G80
+/* port13 G80 (key scan 0x1dede2, hardware 11 Dec 2026): per-scan dial DELTAS are computed by the firmware from the
+ * position words 0x1d9b5a4+0xe (rear) / +0xc (front): ks+0x28 = rear delta (previous position at +0x2a, mirror
+ * +0x30/+0x32), ks+0x2c = front delta (previous at +0x2e). One click right = -1. Zeroing the DELTA fields after the scan
+ * hides the turn from the camera; the previous-position fields keep tracking, so nothing jumps later. */
+static inline int st_dial_a_delta(void)  { return -ST_RS16(ST_KS + 0x28); }   /* rear, + = right */
+static inline int st_dial_b_delta(void)  { return -ST_RS16(ST_KS + 0x2c); }   /* front, + = right */
+static inline void st_dial_swallow(void) { *(volatile st_s16 *)(ST_KS + 0x28) = 0; *(volatile st_s16 *)(ST_KS + 0x2c) = 0; }
+#else
 static inline int st_dial_a_delta(void)  { return ST_RS16(ST_KS + 0x26); }   /* encoder-ISR dial, CERTAIN */
 static inline int st_dial_b_delta(void)  { return ST_RS16(ST_KS + 0x2a); }   /* second counter, CERTAIN field */
 /* Swallow both dials for this scan (call in the key-scan hook after the original 0x164f82). CERTAIN that
  * the event builder 0x1648fc derives the dial bits from these two fields only. */
 static inline void st_dial_swallow(void) { *(volatile st_s16 *)(ST_KS + 0x26) = 0; *(volatile st_s16 *)(ST_KS + 0x2a) = 0; }
+#endif
 
 /* ================================================================================================
  * 6. String helpers (no libc, no floats, no division)

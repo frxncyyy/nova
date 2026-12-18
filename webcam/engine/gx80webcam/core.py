@@ -187,7 +187,7 @@ class HttpOutput(Output):
                 self.sink = gx80cam.HttpMjpegSink(p, helptext.STREAM_HOST)
                 self.port = self.sink.srv.server_address[1]
                 self.url = helptext.stream_url(self.port)
-                self.label = "stream %s" % self.url
+                self.label = "stream %s, OBS Browser source with sound %sobs" % (self.url, self.url)
                 return
             except OSError as e:
                 last = e
