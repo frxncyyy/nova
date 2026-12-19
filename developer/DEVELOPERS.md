@@ -299,6 +299,7 @@ are git-ignored there. `emu.py` and the tests look in `GX80_ROOT` first, then wa
 |---|---|---|---|
 | `python3 test/lut/compose_check.py` | LUT maths of `lutc.c` against a float reference | numpy, `out/NOVALUTS.BIN` | seconds |
 | `python3 test/lut/vlog_check.py` | V-Log base composition of `cube.c` | numpy | seconds |
+| `sh test/ui/spring_check.sh` | list and sheet springs of `ui.c` settle after a jump of any length | a C compiler | seconds |
 | `cd ../tools/release && python3 -m unittest` | release archive and card helper | – | seconds |
 | `cd ../installer/tests && python3 -m unittest discover -s . -t .` | installer engine: flow, protocol, card handling, Remove NOVA, codec (simulated camera; 150+ tests) | Panasonic's firmware / workspace for the package tests (`GX80_REPO`), otherwise those skip | ~1½ min |
 | `sh test/hud/build.sh && python3 test/hud/emu_hud.py` | the HUD compositor alone | workspace | minutes |
