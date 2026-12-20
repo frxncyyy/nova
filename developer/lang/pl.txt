@@ -219,6 +219,15 @@ Audio
 Auto level control off
 = Automatyczny poziom wył.
 
+Playback: firmware bytes differ, left off
+= Odtwarzanie: bajty firmware'u różne, pozostawiono wył.
+
+High quality playback on
+= Odtwarzanie wysokiej jakości wł.
+
+High quality playback off
+= Odtwarzanie wysokiej jakości wył.
+
 Black
 = Czarny
 
@@ -326,6 +335,9 @@ Camera menu theme
 
 Red frame while recording
 = Czerwona ramka przy nagrywaniu
+
+High quality playback
+= Odtwarzanie wysokiej jakości
 
 Screenshot
 = Zrzut ekranu

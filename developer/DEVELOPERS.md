@@ -186,7 +186,7 @@ camera").
 | renderer and design system | `gfx.c`, `ui.c`, `assets.c` (generated fonts/icons) |
 | NOVA's own menu | `menu.c` (engine), `pages.c` (content), `can.c` (film canisters), `filmdb.c` (shelf data) |
 | S9-style menu and native settings bridge | `s9menu.c`, `natmenu.c`, `natmenu_table.inc`, `s9place.inc`, `s9names.inc` |
-| features | `feat.c` (looks, Live LUT, video options, autosave), `expo.c` (4K 24p, Synchro Scan, EC in M), `opengate.c`, `usbcam.c` |
+| features | `feat.c` (looks, Live LUT, video options, autosave), `expo.c` (4K 24p, Synchro Scan, EC in M), `opengate.c`, `usbcam.c`, `playback.c` (high quality playback) |
 | colour | `looks.c`, `pstyle.c` (photo-style rows), `lut3d.c` (register encoders), `lutc.c` (LUT maths), `cube.c` (.cube), `vlogluts.h`, `lmonod.inc`, `monograin.c` |
 | grain | `grain.c` (camera's Rough stage), `g9grain.c` (fine film grain) |
 | exposure and handling tools | `g9_ae.c`, `g9_night.c`, `g9_afscope.c`, `g9_fnx.c`, `g9_camset.c`, `g9_folder.c`, `g9_rating.c`, `g9menu.c` |

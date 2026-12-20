@@ -26,6 +26,7 @@ typedef struct {
     int g9_af_mag, g9_af_hold, g9_af_disp, g9_af_force;
     int g9_fna_btn, g9_fna_fn, g9_fnb_btn, g9_fnb_fn, g9_lock_cursor, g9_lock_dial, g9_lock_disp, g9_rec_wb;
     int g9_cs_slot, g9_cs_cslots, g9_boot, g9_cs_auto;   /* b21 (F.43): camera settings auto-saved and reloaded at start */
+    int pb_hq;                                                       /* high quality playback (playback.c) */
 } config;
 /* G9P: {name, min, max} of the G9 port settings, saved / loaded with CFG_ITEMS (feat.c) */
 #define G9P_CFG_ITEMS(X) X(g9_minss,0,43) X(g9_minss_flash,0,1) X(g9_isolo,0,16) X(g9_isohi,0,22) X(g9_isohiv,0,22) X(g9_eo_multi,-6,6) X(g9_eo_centre,-6,6) X(g9_eo_spot,-6,6) \
@@ -37,6 +38,7 @@ extern int film_wb_on, wb_shift_ab, wb_shift_gm;   /* per-film characteristic WB
 void feat_init(void);
 void feat_apply_look(void);          /* installs tone record(s) and colour for cfg.look */
 void feat_apply_rec_limit(void);
+void feat_apply_pb_hq(void);         /* high quality playback: firmware v1.3 only */
 void feat_tick(u32 now_ms, int menu_open);         /* periodic work */
 /* HUD elements (ovl.c places them; each draws into its own sprite, local coordinates) */
 int  feat_chip_text(char *b);         /* 0 = nothing to show, 1 look status, 2 start-up message, 3 note */

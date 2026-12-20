@@ -499,6 +499,12 @@ Red frame while recording
 As on recent Lumix bodies
 = Comme sur les Lumix récents
 
+High quality playback
+= Lecture haute qualité
+
+Photos at 1x from the full image instead of the built-in preview: sharper, a little slower to open. Files untouched
+= Photos à 1x depuis l'image complète au lieu de l'aperçu intégré : plus nettes, ouverture un peu plus lente. Fichiers intacts
+
 Screenshot
 = Capture d'écran
 
@@ -1536,6 +1542,15 @@ Limit check not as expected: left alone
 
 29:59 limit restored
 = Limite 29:59 rétablie
+
+Playback: firmware bytes differ, left off
+= Lecture : octets du firmware différents, laissé désactivé
+
+High quality playback on
+= Lecture haute qualité activée
+
+High quality playback off
+= Lecture haute qualité désactivée
 
 firmware bytes differ: not applied
 = octets du firmware différents : non appliqué

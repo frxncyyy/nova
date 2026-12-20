@@ -219,6 +219,15 @@ Audio
 Auto level control off
 = Авторегулировка уровня выкл.
 
+Playback: firmware bytes differ, left off
+= Просмотр: байты прошивки отличаются, оставлено выкл.
+
+High quality playback on
+= Просмотр в высоком качестве вкл.
+
+High quality playback off
+= Просмотр в высоком качестве выкл.
+
 Black
 = Чёрный
 
@@ -326,6 +335,9 @@ Camera menu theme
 
 Red frame while recording
 = Красная рамка при записи
+
+High quality playback
+= Просмотр в высоком качестве
 
 Screenshot
 = Снимок экрана

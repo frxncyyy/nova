@@ -219,6 +219,15 @@ Audio
 Auto level control off
 = Automatische niveauregeling uit
 
+Playback: firmware bytes differ, left off
+= Afspelen: firmwarebytes wijken af, uit gelaten
+
+High quality playback on
+= Afspelen in hoge kwaliteit aan
+
+High quality playback off
+= Afspelen in hoge kwaliteit uit
+
 Black
 = Zwart
 
@@ -326,6 +335,9 @@ Camera menu theme
 
 Red frame while recording
 = Rood kader bij opname
+
+High quality playback
+= Afspelen in hoge kwaliteit
 
 Screenshot
 = Schermafbeelding
