@@ -200,6 +200,18 @@ void feat_apply_rec_limit(void)
     else if (cur == 0xbd102000u) p_code_patch(0xbe240, LIMIT_ORIG, 4);
     set_status(cfg.rec_limit_off ? "29:59 limit removed (takes effect at next recording)" : "29:59 limit restored");
 }
+/* ---------- playback ---------- */
+/* High quality playback (playback.c). Firmware v1.3 only: not tried on v1.2. */
+int pb_hq_set(int on);
+void feat_apply_pb_hq(void)
+{
+#if NOVA_FW == 13
+    if (pb_hq_set(cfg.pb_hq) < 0) { cfg.pb_hq = 0; set_status("Playback: firmware bytes differ, left off"); return; }
+    set_status(cfg.pb_hq ? "High quality playback on" : "High quality playback off");
+#else
+    cfg.pb_hq = 0;
+#endif
+}
 /* The limit for MP4 below 50 Mbps is a separate check in the recording engine (postboot2 0xd32988) — only its RAM caps are touched here. */
 /* video quality override: the UI's quality id for MP4 lives in the settings mirror; ids outside the menu select encoder
  * entries the firmware carries but does not list. The original id is put back when the override is switched off. */
@@ -1134,7 +1146,7 @@ void feat_screenshot(void)
     X(cm_s0,-100,100) X(cm_s1,-100,100) X(cm_s2,-100,100) X(cm_s3,-100,100) X(cm_s4,-100,100) X(cm_s5,-100,100) X(cm_s6,-100,100) X(cm_s7,-100,100) \
     X(film_var,0,4) X(grain,0,4) X(grain_type,0,1) X(lmonod,0,1) X(sscan_hz,2400,100000) X(cm_h0,-24,24) X(cm_h1,-24,24) X(cm_h2,-24,24) X(cm_h3,-24,24) X(cm_h4,-24,24) X(cm_h5,-24,24) X(cm_h6,-24,24) X(cm_h7,-24,24) \
     X(lut,0,MAXLUT) X(live,0,1) X(texture,0,3) X(cinelike,0,1) X(alc_off,0,1) X(ecm,0,1) X(cam_accent,0,5) \
-    X(vq,0,8) X(br4k,0,3) X(open_gate,0,1) X(c24,0,3) X(sscan,0,1) X(lang,0,NOVA_LANG_MAX)
+    X(vq,0,8) X(br4k,0,3) X(open_gate,0,1) X(c24,0,3) X(sscan,0,1) X(lang,0,NOVA_LANG_MAX) X(pb_hq,0,1)
 extern int og_uv; void og_uv_changed(void);
 /* settings that are not fields of cfg: {key, variable, min, max, default} */
 #define EXTRA_ITEMS(X) X(touch_ctl, menu_touch_on, 0, 1, 1) X(og_uv, og_uv, 0, 1, 0) X(webcam_hud, ucam_hud_on, 0, 1, 0) \
@@ -1310,7 +1322,7 @@ void feat_reset_all(void)
     p_file_remove(CFG_PATH); p_file_remove(NEW_PATH);
     feat_defaults(); s9_cfg_defaults();
     feat_apply_look(); feat_apply_rec_limit(); feat_apply_video(); feat_apply_sscan(); feat_apply_ecm(); feat_apply_assist(); feat_apply_native(); feat_apply_camui();
-    feat_grain_changed(); og_uv_changed();
+    feat_apply_pb_hq(); feat_grain_changed(); og_uv_changed();
     as_seen = as_written = fnv(nova_scratch, cfg_serialize(nova_scratch)); as_force = 0;
     set_status("NOVA settings reset; NOVA.CFG removed");
 }
@@ -1334,6 +1346,7 @@ void feat_boot_apply(void)
     if (cfg.alc_off) feat_apply_assist();
     if (cfg.ecm) feat_apply_ecm();
     if (cfg.cam_accent) feat_apply_camui();
+    if (cfg.pb_hq) feat_apply_pb_hq();
     cfg.br4k = 0;                                                      /* 1.0: 4K bitrate (experimental) is never re-applied at start: Camera */
     int w_og = cfg.open_gate, w_c24 = cfg.c24, w_vq = cfg.vq, w_ss = cfg.sscan; boot_note[0] = 0;
     if (!p_recording()) br_apply();                                     /* b20: bitrate tables checked against stock at every start */

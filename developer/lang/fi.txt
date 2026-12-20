@@ -219,6 +219,15 @@ Audio
 Auto level control off
 = Automaattinen tasonsäätö pois
 
+Playback: firmware bytes differ, left off
+= Toisto: laiteohjelmiston tavut eroavat, jätetty pois
+
+High quality playback on
+= Korkealaatuinen toisto päällä
+
+High quality playback off
+= Korkealaatuinen toisto pois
+
 Black
 = Musta
 
@@ -326,6 +335,9 @@ Camera menu theme
 
 Red frame while recording
 = Punainen kehys tallennettaessa
+
+High quality playback
+= Korkealaatuinen toisto
 
 Screenshot
 = Kuvakaappaus

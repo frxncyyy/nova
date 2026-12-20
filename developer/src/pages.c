@@ -11,6 +11,7 @@
 #endif
 static void look_changed(item *it) { (void)it; feat_apply_look(); }
 static void limit_changed(item *it) { (void)it; feat_apply_rec_limit(); menu_toast(feat_status(), 1800); }
+static void pb_hq_changed(item *it) { (void)it; feat_apply_pb_hq(); menu_toast(feat_status(), 1600); }
 #ifdef NOVA_TEST
 static void act_shot(item *it) { (void)it; feat_screenshot(); }   /* slim: developer tool, TEST build only */
 #endif
@@ -239,6 +240,9 @@ static item it_disp[] = {
  {"Camera UI", IT_HEADER, 0, -1, 0,0,0,0,0,0,0,0,0,0,0},
  {"Camera menu theme", IT_CHOICE, FL_EXP, IC_PALETTE, &cfg.cam_accent, CAMACC, N(CAMACC), 0,0,0,0, camui_changed, 0, "Restyles the camera's own menus like recent Lumix bodies; each level adds one part", 0},
  {"Red frame while recording", IT_TOGGLE, FL_EXP, IC_VIDEOCAM, &cfg.rec_frame2, 0,0, 0,0,0,0, 0, 0, "As on recent Lumix bodies", 0},
+#if NOVA_FW == 13
+ {"High quality playback", IT_TOGGLE, FL_EXP, IC_MONITOR, &cfg.pb_hq, 0,0, 0,0,0,0, pb_hq_changed, 0, "Photos at 1x from the full image instead of the built-in preview: sharper, a little slower to open. Files untouched", 0},
+#endif
 };
 extern int ucam_hud_on, ucam_ui_on;   /* usbcam.c: NOVA.CFG webcam_hud; 1 while a stream runs (refreshed by ucam_poll) */
 static void act_webcam(item *it)       /* plain On/Off: On starts the basic stream (the PC app starts 1080p itself), Off stops any */
