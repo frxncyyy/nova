@@ -5,11 +5,13 @@ import hashlib
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -302,6 +304,96 @@ class TestCard(Base):
         self.assertEqual(run(nc.main, ["remove", str(self.card), "--keep-settings"])[0], 0)
         self.assertTrue((self.card / "NOVA.CFG").is_file())
         self.assertFalse((self.card / "GX80LDR.BIN").exists())
+
+
+class TestMacosFixScript(unittest.TestCase):
+    def setUp(self):
+        import build_installers as bi
+        # build_webcam swaps the archive writer's mode function at import time.
+        with mock.patch.object(bi, "mode_for", bi.mode_for):
+            import build_webcam as bw
+        self.builders = ((bi, "NOVA Installer"), (bw, "NOVA Webcam"))
+        self.archive_writer = bi
+
+    def test_packaged_commands(self):
+        # Stub the two toolchains but exercise the real staging and ZIP writers.
+        def engine(key, stage):
+            folder = stage / "engine"
+            folder.mkdir(parents=True)
+            return folder
+
+        # Reproduce the Windows default for text output even on a POSIX test host.
+        write_text = Path.write_text
+
+        def windows_text(path, text, **kwargs):
+            if path.suffix == ".command" and kwargs.get("newline") is None:
+                text = text.replace("\n", "\r\n")
+            return write_text(path, text, **kwargs)
+
+        for builder, name in self.builders:
+            for target in ("osx-arm64", "osx-x64"):
+                with self.subTest(app=name, target=target), tempfile.TemporaryDirectory() as td:
+                    root = Path(td)
+                    with mock.patch.multiple(builder, WORK=root / "work", OUT=root / "out",
+                                             dotnet_publish=lambda rid, dst: dst.mkdir(parents=True),
+                                             build_engine=engine, log=mock.Mock()):
+                        with mock.patch.object(Path, "write_text", windows_text), \
+                                mock.patch.object(self.archive_writer, "mode_for", builder.mode_for):
+                            archive = builder.package(target, "1.0.0")
+                    with zipfile.ZipFile(archive) as z:
+                        info = z.getinfo("Fix-macOS.command")
+                        self.assertEqual((info.external_attr >> 16) & 0o777, 0o755)
+                        script = z.read(info)
+                    self.assertEqual(script, builder.FIX_MACOS.encode("utf-8"))
+                    self.assertTrue(script.startswith(b"#!/bin/sh\n"))
+                    self.assertNotIn(b"\r", script)
+                    self.assertIn(f'APP="{name}.app"'.encode(), script)
+                    if name == "NOVA Webcam":
+                        self.assertNotIn(b"NOVA Installer", script)
+
+    @unittest.skipUnless(os.path.isfile("/bin/sh"), "POSIX shell required")
+    def test_signing_status_and_noninteractive_input(self):
+        for builder, name in self.builders:
+            with self.subTest(app=name), tempfile.TemporaryDirectory() as td:
+                root = Path(td) / "path with spaces"
+                root.mkdir()
+                app = name + ".app"
+                (root / app).mkdir()
+                cmd = root / "Fix-macOS.command"
+                cmd.write_bytes(builder.FIX_MACOS.encode("utf-8"))
+                subprocess.run(["/bin/sh", "-n", str(cmd)], check=True)
+                (root / "xattr").write_bytes(b'#!/bin/sh\nexit "$ATTR_RC"\n')
+                (root / "codesign").write_bytes(
+                    b'#!/bin/sh\nprintf "[%s]" "$@"\necho\n'
+                    b'case "$1" in\n'
+                    b'  --force) exit "$SIGN_RC" ;;\n'
+                    b'  --verify) exit "$VERIFY_RC" ;;\n'
+                    b'  *) exit 99 ;;\nesac\n')
+                for tool in ("codesign", "xattr"):
+                    (root / tool).chmod(0o755)
+                env = {"PATH": str(root) + os.pathsep + os.defpath}
+                for sign, verify, attr in ((0, 0, 0), (37, 0, 0), (0, 23, 0), (0, 0, 1)):
+                    env.update(SIGN_RC=str(sign), VERIFY_RC=str(verify), ATTR_RC=str(attr))
+                    result = subprocess.run(["/bin/sh", str(cmd)], input="", env=env,
+                                            capture_output=True, text=True, timeout=5)
+                    self.assertEqual(result.returncode, sign or verify, result.stderr)
+                    calls = [line for line in result.stdout.splitlines() if line.startswith("[")]
+                    expected = [f"[--force][--deep][--sign][-][{app}]"]
+                    if not sign:
+                        expected.append(f"[--verify][--deep][--strict][{app}]")
+                    self.assertEqual(calls, expected)
+                    if sign or verify:
+                        self.assertIn(f"failed for {app} (exit {sign or verify})", result.stderr)
+                    self.assertEqual("Signed and verified" in result.stdout, not (sign or verify))
+                    self.assertEqual("Warning" in result.stderr, bool(attr))
+                    self.assertNotIn("Press Enter", result.stdout)
+
+                # An open pipe may never send EOF. The command must not wait for input.
+                env.update(SIGN_RC="0", VERIFY_RC="0", ATTR_RC="0")
+                reader, writer = os.pipe()
+                with os.fdopen(reader, "rb") as pipe, os.fdopen(writer, "wb"):
+                    subprocess.run(["/bin/sh", str(cmd)], stdin=pipe, env=env,
+                                   capture_output=True, check=True, timeout=5)
 
 
 if __name__ == "__main__":

@@ -150,7 +150,7 @@ README_PLATFORM = {
     "osx-x64": "Start: first double-click Fix-macOS.command once (removes the download quarantine and signs the app on\n"
                "this Mac), then open 'NOVA Webcam.app'. OBS Studio turns the picture into a webcam (Set up button).\n",
 }
-FIX_MACOS = bi.FIX_MACOS.replace("NOVA Installer.app", "NOVA Webcam.app").replace("NOVA Installer now", "NOVA Webcam now")
+FIX_MACOS = bi.FIX_MACOS.replace("NOVA Installer", "NOVA Webcam")
 INFO_PLIST = bi.INFO_PLIST.replace("NOVA Installer", "NOVA Webcam").replace("org.nova-project.installer", "org.nova-project.webcam") \
     .replace("NOVA-Installer", "NOVA-Webcam")
 
@@ -189,7 +189,7 @@ def package(key: str, ver: str) -> Path:
             shutil.copy2(src, stage / name)
             shutil.copy2(src, res / name)
         fix = stage / "Fix-macOS.command"
-        fix.write_text(FIX_MACOS)
+        fix.write_bytes(FIX_MACOS.encode("utf-8"))  # Preserve LF even when packaging on Windows.
         fix.chmod(0o755)
         dest = OUT / f"NOVA-Webcam-{ver}-{label}.zip"
         bi.write_zip(stage, dest)

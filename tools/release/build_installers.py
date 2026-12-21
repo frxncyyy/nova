@@ -331,11 +331,22 @@ cd "$(dirname "$0")" || exit 1
 APP="NOVA Installer.app"
 [ -d "$APP" ] || { echo "Put this file next to '$APP'."; exit 1; }
 echo "Removing the download quarantine ..."
-xattr -dr com.apple.quarantine "$APP" 2>/dev/null
+if ! xattr -dr com.apple.quarantine "$APP" 2>/dev/null; then
+    echo "Warning: could not confirm removal of the download quarantine." >&2
+fi
 echo "Signing the app on this Mac (ad-hoc, no account needed) ..."
-codesign --force --deep --sign - "$APP" && echo "Done. You can open NOVA Installer now." \\
-    || echo "Signing failed. Try: right-click the app > Open."
-echo; printf 'Press Enter to close. '; read -r _
+if codesign --force --deep --sign - "$APP" && codesign --verify --deep --strict "$APP"; then
+    rc=0
+    echo "Signed and verified $APP."
+else
+    rc=$?
+    echo "Signing or verification failed for $APP (exit $rc)." >&2
+fi
+if [ -t 0 ] && [ -t 1 ]; then
+    printf 'Press Enter to close. '
+    read -r _
+fi
+exit "$rc"
 """
 
 INFO_PLIST = """<?xml version="1.0" encoding="UTF-8"?>
@@ -423,7 +434,7 @@ def package(key: str, ver: str) -> Path:
             shutil.copy2(src, stage / name)
             shutil.copy2(src, res / name)
         fix = stage / "Fix-macOS.command"
-        fix.write_text(FIX_MACOS)
+        fix.write_bytes(FIX_MACOS.encode("utf-8"))  # Preserve LF even when packaging on Windows.
         fix.chmod(0o755)
         dest = OUT / f"NOVA-Installer-{ver}-{label}.zip"
         write_zip(stage, dest)
