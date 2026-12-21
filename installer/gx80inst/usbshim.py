@@ -2,7 +2,7 @@
 
 gx80_usb_probe.LibUSB loads `ctypes.util.find_library("usb-1.0") or "libusb-1.0.so.0"`. On Linux the system
 library is found. On Windows/macOS the app ships the library (taken from the `libusb-package` wheel)
-inside the Python package; this shim makes find_library return that file when nothing else is found.
+inside the Python package. Prefer a working system library, then try the bundled copy.
 """
 from __future__ import annotations
 
@@ -32,6 +32,21 @@ def bundled_library() -> str | None:
         return None
 
 
+def _usable(path: str | None) -> bool:
+    """Load the library and query its version without initializing USB or enumerating devices."""
+    if not path:
+        return False
+    try:
+        # The loader also accepts a bare SONAME returned by find_library on Linux.
+        lib = ctypes.CDLL(path)
+        version = lib.libusb_get_version
+        version.argtypes = ()
+        version.restype = ctypes.c_void_p
+        return bool(version())
+    except (OSError, AttributeError):
+        return False
+
+
 def install() -> None:
     global _installed
     if _installed:
@@ -43,9 +58,11 @@ def install() -> None:
             found = original(name)
         except Exception:      # e.g. Windows without PATH in the environment (seen under Wine)
             found = None
-        if found is None and name in ("usb-1.0", "libusb-1.0"):
-            found = bundled_library()
-        return found
+        # Both the preflight check and the transport use this lookup.
+        if name not in ("usb-1.0", "libusb-1.0") or _usable(found):
+            return found
+        fallback = bundled_library()
+        return fallback if fallback != found and _usable(fallback) else None
 
     ctypes.util.find_library = find_library
     _installed = True

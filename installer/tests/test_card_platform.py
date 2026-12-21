@@ -1,6 +1,7 @@
 """SD card handling and everything platform-dependent, with the platform SIMULATED on this Linux PC:
 card discovery on Windows (drive letters), macOS (/Volumes) and Linux (/media, /run/media), case-insensitive names,
 spaces and non-ASCII characters in paths, Windows path strings, read-only and full cards, libusb lookup."""
+import ctypes.util
 import hashlib
 import json
 import os
@@ -177,11 +178,75 @@ class TestCardDiscovery(unittest.TestCase):
 
 
 class TestLibusbLookup(unittest.TestCase):
+    def setUp(self):
+        # Install a fresh shim and restore the previous global lookup after every test.
+        self.system = mock.Mock(return_value=None)
+        for patch in (mock.patch.object(usbshim, "_installed", False),
+                      mock.patch.object(ctypes.util, "find_library", self.system)):
+            patch.start()
+            self.addCleanup(patch.stop)
+        usbshim.install()
+
     def test_bundled_library_used_when_system_has_none(self):
         fake = fresh("libusb") / "libusb-1.0.dll"
         fake.write_bytes(b"x")
-        with mock.patch.dict(os.environ, {"GX80_LIBUSB": str(fake)}):
+        with mock.patch.dict(os.environ, {"GX80_LIBUSB": str(fake)}), mock.patch.object(ctypes, "CDLL") as load:
             self.assertEqual(usbshim.bundled_library(), str(fake))
+            self.assertEqual(usbshim.libusb_available(), str(fake))
+            load.assert_called_once_with(str(fake))
+
+    def test_missing_libusb_does_not_load_current_process(self):
+        with mock.patch.object(usbshim, "bundled_library", return_value=None), mock.patch.object(ctypes, "CDLL") as load:
+            self.assertIsNone(usbshim.libusb_available())
+            load.assert_not_called()
+
+    def test_empty_override_is_unusable(self):
+        empty = fresh("libusb_empty") / "libusb-1.0.dylib"
+        empty.write_bytes(b"")
+        with mock.patch.dict(os.environ, {"GX80_LIBUSB": str(empty)}):
+            self.assertIsNone(usbshim.libusb_available())
+
+    def test_unusable_candidates(self):
+        null_version = mock.Mock()
+        null_version.libusb_get_version.return_value = None
+        self.system.return_value = "libusb-1.0.so.0"
+        with mock.patch.object(usbshim, "bundled_library", return_value=None):
+            for result in (OSError("bad image"), object(), null_version):
+                with self.subTest(result=result), mock.patch.object(ctypes, "CDLL", side_effect=[result]):
+                    self.assertIsNone(usbshim.libusb_available())
+
+    def test_usable_system_library_takes_priority(self):
+        for path in ("libusb-1.0.so.0", r"C:\Program Files\NOVA Installer\libusb-1.0.dll"):
+            self.system.return_value = path
+            with mock.patch.object(ctypes, "CDLL") as load, mock.patch.object(usbshim, "bundled_library") as fallback:
+                self.assertEqual(usbshim.libusb_available(), path)
+                load.assert_called_once_with(path)
+                load.return_value.libusb_get_version.assert_called_once_with()
+                self.assertEqual(load.return_value.libusb_get_version.argtypes, ())
+                self.assertIs(load.return_value.libusb_get_version.restype, ctypes.c_void_p)
+                fallback.assert_not_called()
+
+    def test_lookup_error_still_tries_the_bundled_library(self):
+        self.system.side_effect = OSError("system lookup failed")
+        with mock.patch.object(usbshim, "bundled_library", return_value="bundled.dll"), \
+                mock.patch.object(ctypes, "CDLL") as load:
+            self.assertEqual(ctypes.util.find_library("libusb-1.0"), "bundled.dll")
+            load.assert_called_once_with("bundled.dll")
+
+    def test_broken_system_library_uses_fallback_for_check_and_transport(self):
+        self.system.return_value = "broken.so"
+        fallback = "/bundled/libusb-1.0.dylib"
+        with mock.patch.object(usbshim, "bundled_library", return_value=fallback), \
+                mock.patch.object(ctypes, "CDLL", side_effect=[OSError(), mock.Mock()] * 2) as load:
+            self.assertEqual(usbshim.libusb_available(), fallback)
+            self.assertEqual(ctypes.util.find_library("usb-1.0"), fallback)
+            self.assertEqual(load.call_args_list, [mock.call("broken.so"), mock.call(fallback)] * 2)
+
+    def test_unrelated_lookup_does_not_load_libraries(self):
+        self.system.return_value = "libm.so.6"
+        with mock.patch.object(ctypes, "CDLL") as load:
+            self.assertEqual(ctypes.util.find_library("m"), "libm.so.6")
+            load.assert_not_called()
 
     def test_missing_libusb_reported_in_plain_words(self):
         from gx80inst import cli
