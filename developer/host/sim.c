@@ -24,6 +24,8 @@
 #include "../src/boot.h"
 #include "../src/i18n.h"
 void pages_lang_names(void);
+int menu_test_scroll(void); int menu_test_scroll_to(void); int menu_test_fling(void);
+int menu_test_rows(void); int menu_test_height(void); int menu_test_vis(void);
 extern int nm_mock_lang, nm_mock_recording; int nm_mock_native_item(void); void nm_mock_native_exit(void); void nm_mock_set_state(int i, int which, int st);
 void pages_init(void);
 static unsigned char fwmem[0x1000]; static u32 bb[SCR_W * SCR_H], now_ms;
@@ -40,6 +42,7 @@ int p_fseek(u32 off) { return strm && !fseek(strm, (long)off, SEEK_SET) ? 0 : -1
 int p_fsize(void) { if (!strm) return -1; long c = ftell(strm); fseek(strm, 0, SEEK_END); long n = ftell(strm); fseek(strm, c, SEEK_SET); return (int)n; }
 void *p_lease(u32 n) { return malloc(n); } void p_unlease(void *p) { free(p); }
 int p_file_write(const char *p, const void *s, u32 l) { (void)s; printf("write %s %u bytes\n", p, l); return (int)l; }
+int p_file_update(const char *p, const void *r, u32 rl, u32 off, u32 total) { (void)r; printf("update %s off %u len %u total %u\n", p, off, rl, total); return -1; }
 static u8 *mem(u32 a) { static u8 ov[0x200000]; static u32 ova[4096]; static int n; (void)ova; (void)n;
     if (prog && a >= 0x20000 && a < 0x20000 + (u32)proglen) return prog + (a - 0x20000);
     if (a >= 0x40000 && a < 0x41000) return fwmem + (a - 0x40000);
@@ -84,6 +87,7 @@ int p_plain_shooting(void) { return 1; }
 int p_recording(void) { return 1; }
 int p_battery_bars(void) { return 2; }
 void p_state_text(int w, char *d) { static const char *v[] = {"M", "1/125", "F2.8", "+0.3", "00:01:24", "09:41"}; strcpy(d, v[w]); }
+u32 p_rtc_stamp(void) { return (26u << 25) | (12u << 21) | (22u << 16) | (1u << 11) | (30u << 5); }
 int p_arena_free(void) { return 1; }
 u32 p_ip_calls(void) { return 1234; }
 static int overlay;
@@ -181,6 +185,8 @@ int main(int argc, char **argv)
         if (t[0] == 'N') { nm_mock_native_exit(); for (int i = 0; i < 3; i++) { now_ms += 33; menu_tick(now_ms); frame(); } continue; }
         if (t[0] == 'r' && t[1]) { nm_mock_recording = atoi(t + 1); continue; }
         if (t[0] == 'G') { int a, b2, c; if (sscanf(t + 1, "%d,%d,%d", &a, &b2, &c) == 3) nm_mock_set_state(a, b2, c); continue; }
+        if (t[0] == 'f' && t[1] == '1') { menu_open_at(1); continue; }   /* Open Film with: straight to the shelf */
+        if (t[0] == 'f' && t[1] == '2') { menu_open_at(2); continue; }   /* Open LUT with: straight to Live LUT */
         if (t[0] == 'W') { feat_save(); continue; }
         if (t[0] == 'Q') { for (int i = 0; i < 120 && (i < 2 || menu_animating()); i++) { now_ms += 33; menu_tick(now_ms); frame(); } continue; }
         if (t[0] == '%') { int n = atoi(t + 1); clock_t c0 = clock(); for (int i = 0; i < n; i++) { menu_tick(now_ms); frame(); } double ms = (double)(clock() - c0) * 1000.0 / CLOCKS_PER_SEC / n; printf("bench %s: %.3f ms/frame\n", t + 1, ms); continue; }
@@ -189,7 +195,8 @@ int main(int argc, char **argv)
             menu_touch(x1, y1, 2); for (int i = 0; i < 3; i++) { now_ms += 33; menu_tick(now_ms); frame(); } continue; }
         if (t[0] == '!') { for (int i = 0; i < 12; i++) { now_ms += 33; menu_tick(now_ms); frame(); } save(dir, t + 1, 1); continue; }
         switch (t[0]) { case 'U': k = K_UP; break; case 'D': k = K_DOWN; break; case 'L': k = K_LEFT; break; case 'R': k = K_RIGHT; break; case 'S': k = K_MENU; break;
-            case 'B': k = K_FN2; break; case 'H': k = K_HALF; break; case 'X': k = K_DIAL; break; case 'P': k = K_DISP; break; case 'w': frames = atoi(t + 1); break; case 'b': { int n = atoi(t + 1); for (int i = 0; i < n; i++) { now_ms += 33; menu_tick(now_ms); frame(); } frames = 0; } break; case 'O': menu_open(); break; case 'K': k = (u32)strtoul(t + 1, 0, 16); break; case 'T': menu_open(); menu_goto_tab(atoi(t + 1)); break; case 't': { int x, y; sscanf(t + 1, "%d,%d", &x, &y); menu_touch(x, y, 1); menu_touch(x, y, 2); } break; }
+            case 'B': k = K_FN2; break; case 'H': k = K_HALF; break; case 'X': k = K_DIAL; break; case 'P': k = K_DISP; break; case 'A': printf("A sel=%d scroll=%d to=%d fling=%d rows=%d h=%d vis=%d\n", menu_test_sel(), menu_test_scroll(), menu_test_scroll_to(), menu_test_fling(), menu_test_rows(), menu_test_height(), menu_test_vis()); frames = 0; break;
+            case 'w': frames = atoi(t + 1); break; case 'b': { int n = atoi(t + 1); for (int i = 0; i < n; i++) { now_ms += 33; menu_tick(now_ms); frame(); } frames = 0; } break; case 'O': menu_open(); break; case 'K': k = (u32)strtoul(t + 1, 0, 16); break; case 'T': menu_open(); menu_goto_tab(atoi(t + 1)); break; case 't': { int x, y; sscanf(t + 1, "%d,%d", &x, &y); menu_touch(x, y, 1); menu_touch(x, y, 2); } break; }
         if (k) menu_key(k, k);
         for (int i = 0; i < frames; i++) { now_ms += 33; menu_tick(now_ms); frame(); }
     }

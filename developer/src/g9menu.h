@@ -2,7 +2,8 @@
  * pages.c includes this header and splices the G9P_*_ITEMS rows into its pages; everything else lives in g9menu.c.
  * Settings are cfg.g9_* (feat.h), saved as NOVA.CFG keys g9_* (G9P_CFG_ITEMS in feat.h).
  *
- * Install policy (as for grain): nothing is patched at start-up unless "Apply at start-up" (g9_boot) is on; a feature is
+ * Install policy (as for grain): nothing is patched at start-up unless "Apply at start-up" (g9_boot, Interface, below
+ * NOVA Fn) is on; a feature is
  * installed when its row is changed in the menu.  Remove = exact restore (each module's g9x_remove). */
 #pragma once
 #include "menu.h"
@@ -47,7 +48,8 @@ const char *g9p_inf_night(item *it); const char *g9p_inf_fn(item *it);
 
 #define G9P_DISP_ITEMS \
  {"Night mode", IT_SUB, FL_EXP, IC_BRIGHTNESS_6, 0, 0,0, 0,0,0,0, 0, &g9p_pg_night, "Monitor and viewfinder in red to keep your eyes dark-adapted; separate for monitor and LVF", g9p_inf_night}, \
- {"NOVA Fn", IT_SUB, FL_EXP, IC_TOUCH_APP, 0, 0,0, 0,0,0,0, 0, &g9p_pg_fn, "Put a NOVA function (one-press WB / style, AF scope, night mode, open NOVA ...) on a camera Fn button", g9p_inf_fn}
+ {"NOVA Fn", IT_SUB, FL_EXP, IC_TOUCH_APP, 0, 0,0, 0,0,0,0, 0, &g9p_pg_fn, "Put a NOVA function (one-press WB / style, AF scope, night mode, open NOVA ...) on a camera Fn button", g9p_inf_fn}, \
+ {"Apply at start-up", IT_TOGGLE, FL_EXP, IC_BOLT, &cfg.g9_boot, 0,0, 0,0,0,0, 0, 0, "Off (default): exposure, Night mode and NOVA Fn are installed only when you change one of their rows. On: at every start", 0}
 
 #define G9P_TOOLS_ITEMS \
  {"Save / restore camera settings", IT_SUB, FL_EXP, IC_SAVE, 0, 0,0, 0,0,0,0, 0, &g9p_pg_camset, "Camera settings to a file on the card (NOVACSnn.BIN) and check it", 0}

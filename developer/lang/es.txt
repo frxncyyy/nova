@@ -898,7 +898,7 @@ Assignments are kept in NOVA.CFG; nothing is written to camera settings
 Apply at start-up
 = Aplicar al iniciar
 
-Off (default): the functions of this page are installed only when you change one of their rows. On: at every start
+Off (default): exposure, Night mode and NOVA Fn are installed only when you change one of their rows. On: at every start
 = Off (predeterminado): las funciones de esta página solo se instalan cuando cambias una de sus filas. On: en cada inicio
 
 Lock cursor keys

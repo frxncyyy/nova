@@ -7,6 +7,11 @@
 > supported by Panasonic. "Panasonic" and "Lumix" are trademarks of Panasonic Holdings Corporation. There is **no
 > warranty of any kind**; if your camera is damaged, nobody is responsible but you. It may void your warranty.
 
+> [!WARNING]
+> **This build is an upgrade, not a fresh install.** Prepare the camera with the **original NOVA installer** first,
+> then upgrade by **replacing the files on the card** with this release. **This build has not been tested on a camera
+> running firmware 1.2 — install it at your own risk!!!**
+
 **Licence:** NOVA and this installer are free to use and share, and not for sale (MIT with the Commons Clause). The
 full text is in `LICENSE.txt` in the installer folder; third-party components are listed in `THIRD-PARTY-NOTICES.txt`.
 
