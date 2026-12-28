@@ -122,10 +122,26 @@ static int owner(hud_elem *e, u32 fb, int b, int x, int y, int w, int h)
     if (e->bw[b] && e->bx[b] == x && e->by[b] == y && e->bw[b] == w && e->bh[b] == h && e->bhash[b] == hs) return OWN_OURS;
     return OWN_NATIVE;
 }
+/* 'under' elements: change the pixels of one value to another, pixel by pixel, so the camera's own pixels are never touched */
+static void under_rect(u32 fb, int x, int y, int w, int h, u32 from, u32 to)
+{
+    for (int r = 0; r < h; r++) {
+        u32 *d = (u32 *)(fb + (u32)(y + r) * OSD_STRIDE + (u32)x * 4);
+        DC_CLEAN_INV(d, (u32)w * 4);
+        for (int i = 0; i < w; i++) if (d[i] == from) d[i] = to;
+        dcache_clean(d, (u32)w * 4);
+    }
+}
+static void under_paint(hud_elem *e, u32 fb, int b)
+{
+    under_rect(fb, e->x, e->y, e->w, e->h, 0, e->spr[0][0]);
+    e->bx[b] = e->x; e->by[b] = e->y; e->bw[b] = e->w; e->bh[b] = e->h; e->bseq[b] = e->seq; e->bunk[b] = 0;
+}
 /* erase what e left in buffer b, if it is still ours */
 static void erase_in(hud_elem *e, u32 fb, int b)
 {
     if (!e->bw[b]) return;
+    if (e->under) { under_rect(fb, e->bx[b], e->by[b], e->bw[b], e->bh[b], e->spr[0][0], 0); e->bw[b] = 0; e->bunk[b] = 0; return; }
     if (owner(e, fb, b, e->bx[b], e->by[b], e->bw[b], e->bh[b]) == OWN_OURS) rows_write(fb, e->bx[b], e->by[b], e->bw[b], 0, e->bh[b], 0, 0, 0, 0);
     e->bw[b] = 0; e->bunk[b] = 0;
 }
@@ -135,6 +151,7 @@ static void compose_in(hud_elem *e, u32 fb, int b, u32 now)
     int show = e->want && e->placed && (int)(now - e->yield_until) >= 0;
     if (e->bw[b] && (!show || e->bx[b] != e->x || e->by[b] != e->y || e->bw[b] != e->w || e->bh[b] != e->h)) erase_in(e, fb, b);
     if (!show) return;
+    if (e->under) { under_paint(e, fb, b); return; }
     int o = owner(e, fb, b, e->x, e->y, e->w, e->h);
     if (o == OWN_NATIVE) { e->yield_until = now + 250; e->n_yield++; ST.yields++; e->bw[b] = 0; return; }
     u32 k = e->pub & 1; const u32 *s = e->spr[k];
@@ -235,6 +252,12 @@ static void task_write(hud_elem *e, u32 now)
     }
     if (!show) return;
     if (e->bw[b] && e->bseq[b] == e->seq && e->bx[b] == e->x && e->by[b] == e->y) return;   /* already current */
+    if (e->under) {                                                      /* a few hundred pixels: one locked write */
+        u32 irq; if (!task_lock(&irq)) return;
+        if (swaps == s0 && osd_front() == fb) under_paint(e, fb, b);
+        lock_rel(); irq_restore(irq);
+        return;
+    }
     /* 2. ownership check (read-only, no lock: the hook never writes the displayed buffer) */
     int o = owner(e, fb, b, e->x, e->y, e->w, e->h);
     if (o == OWN_NATIVE) { e->yield_until = now + 250; e->n_yield++; ST.yields++; return; }

@@ -47,6 +47,7 @@ enum hud_slot { HUD_SLOT_FIXED = 0,       /* x, y given by the caller (hud_place
                 HUD_SLOT_N };
 
 struct hud_elem {
+    int under;                             /* 1: one-colour sprite drawn only where the camera drew nothing: lies under its icons (recording frame) */
     /* set by hud_add */
     int id, slot, w, h, nbuf;             /* nbuf 1 or 2 sprite buffers (2 = never torn) */
     u32 *spr[2];                          /* NOVA-owned sprite memory, each w*h words */

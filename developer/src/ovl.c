@@ -6,7 +6,7 @@
  *
  * Sprite memory (all 4-byte aligned, 64 for the large ones):
  *   chip            176 x 28   BSS   19.25 KiB   start-up message, notes while the menu is closed, look
- *   recording frame 18 segments (5 x 144x4 top, 5 bottom, 4 x 4x118 left, 4 right) sharing one 576-word red sprite
+ *   recording frame 28 segments (10 top, 10 bottom, 4 left, 4 right) sharing one 712-word red sprite; rec_layout() sizes them
  *   frame guides    20 segments (2 lines x 10) sharing a 72x2 sprite (letterbox) or 4x60 sprites (pillarbox)
  *   darkening       up to 48 solid tiles outside the frame guide (no sprite memory; tiles over native info yield)
  *   safe area       up to 18 solid line segments (90 % / 80 % of the picture)
@@ -19,12 +19,12 @@
 u32 *nova_band(u32 *len);                  /* fw.c: the raw band buffer (138 KiB) */
 #define CHIP_W 176                           /* the HUD's CHIP slot (<= 176 wide: the scope's first place starts at x 384) */
 #define CHIP_H 28
-#define NREC 18
+#define NREC 28                              /* red frame: 10 top, 10 bottom, 4 left, 4 right */
 #define NGUIDE 20
 #define NDIM 48                              /* build 2: darkening tiles outside the frame guide (solid elements) */
 #define NSAFE 18                             /* build 2: safe-area frame segments (solid elements) */
 static u32 spr_chip[CHIP_W * CHIP_H] __attribute__((aligned(64)));
-static u32 spr_rec[576] __attribute__((aligned(64)));
+static u32 spr_rec[712] __attribute__((aligned(64)));
 static u32 spr_gh[72 * 2] __attribute__((aligned(16))), spr_gvl[4 * 60] __attribute__((aligned(16))), spr_gvr[4 * 60] __attribute__((aligned(16)));
 static hud_elem *e_chip, *e_rec[NREC], *e_guide[NGUIDE], *e_dim[NDIM], *e_safe[NSAFE];
 static int d_key = -1, s_key = -1;
@@ -44,14 +44,28 @@ static void draw_end(u32 *px, int w, int h) { g_to_osd(px, w, h, w); ovl_counts[
 static void d_chip(hud_elem *e, u32 *px, int w, int h, void *u) { (void)e; (void)u; draw_begin(px, w, h); feat_draw_chip(w, h, chip_txt, chip_kind); draw_end(px, w, h); }
 static u32 osd(u32 c) { u32 a = c >> 24; return a ? (c << 8) | a : 0; }
 
+/* The OSD buffers are 1280 x 720: the monitor shows their top left 720 x 480, the viewfinder all of it. */
+#define ACT_OUT 0x01d766c4u                  /* active output: 0 monitor, 1 viewfinder (as g9_night.c) */
+static int rec_evf = -1;
+static void rec_layout(int evf)
+{
+    int W = evf ? 1280 : SCR_W, H = evf ? 720 : SCR_H, tw = W / 10, sh = (H - 8) / 4; u32 irq;
+    if (evf == rec_evf) return;
+    hud_lock(&irq);
+    for (int i = 0; i < NREC; i++) { hud_elem *e = e_rec[i]; if (!e) continue;
+        if (i < 20) { e->w = tw; e->h = 4; e->x = (i % 10) * tw; e->y = i < 10 ? 0 : H - 4; }
+        else { e->w = 4; e->h = sh; e->x = i < 24 ? 0 : W - 4; e->y = 4 + (i % 4) * sh; }
+        e->placed = 1; }
+    hud_unlock(irq);
+    rec_evf = evf;
+}
 static void setup(void)
 {
     e_chip = hud_add(1, HUD_SLOT_CHIP, CHIP_W, CHIP_H, spr_chip, 0, d_chip, 0);
-    u32 red = osd(RGB(235, 40, 40)); for (int i = 0; i < 576; i++) spr_rec[i] = red;
-    for (int i = 0; i < 5; i++) { e_rec[i] = hud_add(10, HUD_SLOT_FIXED, 144, 4, spr_rec, 0, 0, 0); hud_place(e_rec[i], i * 144, 0);
-                                  e_rec[5 + i] = hud_add(10, HUD_SLOT_FIXED, 144, 4, spr_rec, 0, 0, 0); hud_place(e_rec[5 + i], i * 144, SCR_H - 4); }
-    for (int i = 0; i < 4; i++) { e_rec[10 + i] = hud_add(10, HUD_SLOT_FIXED, 4, 118, spr_rec, 0, 0, 0); hud_place(e_rec[10 + i], 0, 4 + i * 118);
-                                  e_rec[14 + i] = hud_add(10, HUD_SLOT_FIXED, 4, 118, spr_rec, 0, 0, 0); hud_place(e_rec[14 + i], SCR_W - 4, 4 + i * 118); }
+    u32 red = osd(RGB(235, 40, 40)); for (int i = 0; i < 712; i++) spr_rec[i] = red;
+    for (int i = 0; i < NREC; i++) e_rec[i] = hud_add(10, HUD_SLOT_FIXED, i < 20 ? 72 : 4, i < 20 ? 4 : 118, spr_rec, 0, 0, 0);
+    for (int i = 0; i < NREC; i++) if (e_rec[i]) e_rec[i]->under = 1;
+    rec_evf = -1; rec_layout(0);
     for (int i = 0; i < NREC; i++) if (e_rec[i]) { e_rec[i]->seq = 1; e_rec[i]->dirty = 0; }
     for (int i = 0; i < NGUIDE; i++) { e_guide[i] = hud_add(20, HUD_SLOT_FIXED, 72, 2, spr_gh, 0, 0, 0); if (e_guide[i]) { e_guide[i]->seq = 1; e_guide[i]->dirty = 0; } }
     for (int i = 0; i < NDIM; i++) e_dim[i] = hud_add_solid(30, 4, 4, 0xffu);
@@ -157,6 +171,7 @@ void ovl_tick(u32 now)
     if ((e_chip->want != 0) != (k != 0)) hud_show(e_chip, k != 0);
     /* recording frame */
     int rf = cfg.rec_frame2 && p_recording();
+    rec_layout(p_peek32(ACT_OUT) == 1);
     for (int i = 0; i < NREC; i++) if (e_rec[i] && (e_rec[i]->want != 0) != rf) e_rec[i]->want = rf;
     /* frame guides, darkening outside them, safe area */
     guides_update(); dim_update(); safe_update();
