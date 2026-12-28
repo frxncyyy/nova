@@ -80,6 +80,8 @@ static patch_t PFW[] = {
     { 0x006b5fe0, 4, 0, {0xff,0xff,0,0},       {0x24,0,0,0x40} },
     { 0x006ba8d0, 4, 0, {0x0a,0,0,0},          {9,0,0,0} },           /* timing row 21: mode */
     { 0x006ba8d4, 4, 0, {0,0,0,0},             {0x5e,0x09,0,0} },     /* fps*100 2398 */
+    { 0x000f97ac, 2, 1, {0x06,0xd0},           {0x06,0xe0} },         /* 4K 24p full width: beq 0xf97bc -> b 0xf97bc */
+    { 0x000fa0a0, 2, 1, {0x0a,0xd0},           {0x00,0xbf} },         /* 4K 24p full width: beq 0xfa0b8 -> nop */
     { 0x006ba8d8, 4, 0, {0x94,0x97,0x6b,0x00}, {0,0,0,0} },           /* -> NEWREC (filled in c24_set) */
 };
 #define N(a) (sizeof(a) / sizeof((a)[0]))
