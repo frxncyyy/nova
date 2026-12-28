@@ -610,10 +610,9 @@ static void my_label(int k, char *b, int n) { row_label(&myrows[k], b, n); }
 static void delegate(int what, const page *pg) { deleg = 1; ov = OV_NONE; menu_delegate(what, pg, s9_back_from_nova); }
 static void nova_activate(item *it, int screen_row, const page *pg)
 {
-    (void)pg;
     if (it->flags & FL_RESEARCH) { msg(L2("Not available yet")); return; }
     switch (it->type) {
-    case IT_TOGGLE: case IT_CHOICE: { static row_t tmp; int i; for (i = 0; i < nnv && nv[i] != it; i++) {} if (i == nnv) return; tmp.kind = RK_NOVA; tmp.ref = (short)i; popup_open(&tmp, screen_row); } break;
+    case IT_TOGGLE: case IT_CHOICE: { static row_t tmp; int i; for (i = 0; i < nnv && nv[i] != it; i++) {} if (i == nnv && nv_add(it, pg) < 0) return;   /* items of sub-pages (Night mode) are not listed yet */ tmp.kind = RK_NOVA; tmp.ref = (short)i; popup_open(&tmp, screen_row); } break;
     case IT_INT: if (it->val) num_open(it, screen_row); break;
     case IT_ACTION: if (it->flags & FL_DANGER || s_has(it->label, "restore") || s_has(it->label, "reset")) { char q[80]; s_cpy(q, it->label, 76); s_cat(q, "?"); confirm(CF_NOVA, 0, it, q); } else if (it->changed) { it->changed(it); cache_sub = -1; } break;
     case IT_SUB: if (!it->sub) break;
