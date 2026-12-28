@@ -420,8 +420,15 @@ int c24_fix_poll(void)
  * beyond its mode-9 window when only the TG/FE are told so (the sensor drive id stays 0x40000024): if not, the
  * extra rows come out black/garbage — RAM only, no damage. */
 int c24_full;                                     /* set by opengate.c before c24_fw_raw(1, ..) */
+int c24_25p;                                      /* open gate 25p (opengate.c), EXPERIMENTAL */
 static void full_height_patch(void)
 {
+    if (c24_25p) {                                  /* 25 fps: VD 3402, so 192 rows fewer than at 24p; window h 3296 */
+        set16(newsub, 0x06, 18); set16(newsub, 0x0c, 3296); set16(newsub, 0x24, 388);
+        set16(newsub, 0x106, 824); set16(newsub, 0x13c, 824); set16(newsub, 0x10e, 2);
+        set16(newsub, 0x110, 830); set16(newsub, 0x112, 3022);
+        return;
+    }
     /* [video-fix 22] h 3472 -> 3488: the 4:3 capture window ends at readout row 30 + 3448 = 3478 > 3472 */
     set16(newsub, 0x06, 18); set16(newsub, 0x0c, 3488); set16(newsub, 0x24, 244);
     set16(newsub, 0x106, 872); set16(newsub, 0x13c, 872); set16(newsub, 0x10e, 2);
@@ -436,7 +443,18 @@ int c24_fw_raw(int on, int exact24)
     PFW[N(PFW) - 1].val[0] = 0; PFW[N(PFW) - 1].val[1] = 0; PFW[N(PFW) - 1].val[2] = 0; PFW[N(PFW) - 1].val[3] = 0;
     if ((c24_bad_index = first_bad(PFW, N(PFW))) >= 0) return C24E_PFW;
     if (p_peek32(0x006ba8dc) != 0x0a) return C24E_TERM;
-    build_newrec(exact24);
+    if (c24_25p) {                                    /* timing row 20 = stock mode 9 at 25 fps: take record and sub-table whole */
+        u32 rec = p_peek32(0x006ba8cc);
+        if (p_peek32(0x006ba8c4) != 9 || p_peek32(0x006ba8c8) != 2500 || p_peek16(rec + 0x0c) != 3402) return C24E_PFW;
+        cp_words(newrec, rec, 0x3c); cp_words(newsub, p_peek32(rec + 0x1c), 0x154); newrec[0x1c / 4] = (u32)newsub;
+    } else build_newrec(exact24);
+    {   /* LVM 35 and row 14 carry the frame rate: written for both cases, the table is kept between runs */
+        u8 fps = c24_25p ? 25 : 24; u16 f100 = c24_25p ? 2500 : 2398;
+        PFW[2].val[0] = fps; PFW[4].val[0] = fps;
+        PFW[5].val[0] = (u8)f100; PFW[5].val[1] = (u8)(f100 >> 8);
+        PFW[8].val[0] = c24_25p ? 0x25 : 0x24;
+        PFW[10].val[0] = (u8)f100; PFW[10].val[1] = (u8)(f100 >> 8);
+    }
     if (c24_full == 1) full_height_patch();
     r = (u32)newrec;
     PFW[N(PFW) - 1].val[0] = (u8)r; PFW[N(PFW) - 1].val[1] = (u8)(r >> 8); PFW[N(PFW) - 1].val[2] = (u8)(r >> 16); PFW[N(PFW) - 1].val[3] = (u8)(r >> 24);
