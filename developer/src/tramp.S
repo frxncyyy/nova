@@ -56,3 +56,19 @@ touch_tramp:                        @ replaces "bl 0x3700f6" at 0x182408 (task 1
     pop {r4, pc}
     .align 2
 touch_fn: .word 0x3700f7
+
+    .global og_disp_h_tramp
+    .thumb_func
+og_disp_h_tramp:                    @ replaces "movw r1,#0x1020" at 0xf97d4 (+ "mov r0,fp"); back to 0xf97da
+    push {r4, lr}
+    mov r0, r6
+    bl og_disp_h
+    movw r1, #0x1020
+    cmp r0, #0
+    it eq
+    moveq r0, r11
+    pop {r4, lr}
+    movw r12, #0x97db
+    movt r12, #0x000f
+    bx r12
+    .align 2
